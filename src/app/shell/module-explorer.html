@@ -60,6 +60,7 @@
                     [class.active]="activeModule() === m.id && activePage() === p.id" [attr.aria-current]="activeModule() === m.id && activePage() === p.id ? 'page' : null">
                     <inf-icon class="fly-page-icon" [name]="pageIcon(p)" [size]="15" />
                     <span class="fly-label">{{ p.name }}</span>
+                    @if (!perms.canChange(m.id, p.id)) { <inf-icon class="fly-lock" name="lock" [size]="12" aria-label="View only" /> }
                   </a>
                   <button type="button" class="fly-star" [class.on]="fav" (click)="toggleFav(m.id, p.id)" [attr.aria-pressed]="fav"
                     [attr.aria-label]="(fav ? 'Remove ' : 'Add ') + p.name + (fav ? ' from favorites' : ' to favorites')" [title]="fav ? 'Remove from favorites' : 'Add to favorites'">

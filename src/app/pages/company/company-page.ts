@@ -6,6 +6,7 @@ import {
   PURPOSE_OPTIONS, SEQUENCE_DOCUMENTS, TIMEZONE_OPTIONS, VAT_TYPES, standardSequences,
 } from '../../core/company.service';
 import { DataService } from '../../core/data.service';
+import { PermissionsService } from '../../core/permissions.service';
 import { TODAY } from '../../core/registry';
 import { Row } from '../../core/models';
 import { SessionService } from '../../core/session.service';
@@ -68,6 +69,9 @@ export class CompanyPage {
   private titleSvc = inject(Title);
   private wb = inject(WorkbenchService);
   private session = inject(SessionService);
+  private perms = inject(PermissionsService);
+  /** Companies are a major change: only a Super Admin can create, edit or delete them. */
+  protected canChange = computed(() => this.perms.canChange(MOD, PAGE));
 
   protected readonly sections = SECTIONS;
   protected readonly countries = COUNTRY_OPTIONS;
@@ -253,9 +257,10 @@ export class CompanyPage {
   }
 
   /* ---------------- actions ---------------- */
-  edit() { this.editing.set(true); this.open.set(new Set(SECTIONS.map((s) => s.id))); }
+  edit() { if (!this.canChange()) return; this.editing.set(true); this.open.set(new Set(SECTIONS.map((s) => s.id))); }
 
   create() {
+    if (!this.canChange()) return;
     if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
     this.draft.set(this.companies.blank());
     this.original.set(JSON.stringify(this.draft()));
@@ -303,7 +308,7 @@ export class CompanyPage {
 
   remove() {
     const d = this.draft();
-    if (!d || this.isNew()) return;
+    if (!d || this.isNew() || !this.canChange()) return;
     if (this.session.user().legalEntity.includes(`(${d.id})`)) {
       this.toast.show(`You can't delete ${d.id} while you're signed in to it.`, 'danger');
       return;
@@ -420,6 +425,6 @@ export class CompanyPage {
 
   onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && this.editing()) { e.preventDefault(); this.save(); }
-    else if (e.key === 'F2' && !this.editing() && this.draft()) { e.preventDefault(); this.edit(); }
+    else if (e.key === 'F2' && !this.editing() && this.draft() && this.canChange()) { e.preventDefault(); this.edit(); }
   }
 }

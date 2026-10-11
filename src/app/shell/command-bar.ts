@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../core/auth.service';
 import { BreadcrumbService } from '../core/breadcrumb.service';
 import { NotificationsService } from '../core/notifications.service';
 import { SessionService } from '../core/session.service';
@@ -22,6 +23,7 @@ export class CommandBarComponent {
   protected trail = inject(BreadcrumbService);
   private router = inject(Router);
   private toast = inject(ToastService);
+  private auth = inject(AuthService);
   protected mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
   toggleNotifications() { const v = !this.ui.notificationsOpen(); this.ui.closeOverlays(); this.ui.notificationsOpen.set(v); }
@@ -31,6 +33,13 @@ export class CommandBarComponent {
     this.notes.markRead(id);
     this.ui.notificationsOpen.set(false);
     this.router.navigate(route, { queryParams: query });
+  }
+
+  signOut() {
+    this.ui.profileOpen.set(false);
+    this.ui.aiOpen.set(false);
+    this.auth.signOut();
+    this.router.navigate(['/login']);
   }
 
   profileAction(label: string) {

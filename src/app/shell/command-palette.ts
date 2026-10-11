@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { DataService } from '../core/data.service';
+import { PermissionsService } from '../core/permissions.service';
 import { NAV_INDEX, score } from '../core/nav-index';
 import { findPage } from '../core/registry';
 import { UiStateService } from '../core/ui-state.service';
@@ -48,6 +49,7 @@ export class CommandPaletteComponent {
   private router = inject(Router);
   private data = inject(DataService);
   private wb = inject(WorkbenchService);
+  private perms = inject(PermissionsService);
   private input = viewChild<ElementRef<HTMLInputElement>>('input');
 
   protected q = signal('');
@@ -59,7 +61,7 @@ export class CommandPaletteComponent {
     const seg = this.url().split('?')[0].split('/').filter(Boolean);
     const list: Cmd[] = [];
     const page = seg[0] === 'm' && seg[2] ? findPage(seg[1], seg[2]) : undefined;
-    if (page) list.push({ id: 'new', group: 'Actions', label: `New ${page.noun}`, hint: page.name, icon: 'plus', keys: 'Alt N', run: () => this.router.navigate(['/m', seg[1], seg[2], 'new']) });
+    if (page && this.perms.canChange(seg[1], seg[2])) list.push({ id: 'new', group: 'Actions', label: `New ${page.noun}`, hint: page.name, icon: 'plus', keys: 'Alt N', run: () => this.router.navigate(['/m', seg[1], seg[2], 'new']) });
     const dest = destinationFor(['m', ...seg.slice(1)]);
     if (dest) list.push({ id: 'fav', group: 'Actions', label: this.wb.isFavorite(dest.key) ? 'Remove from favorites' : 'Add to favorites', hint: dest.label, icon: 'star', run: () => this.wb.toggleFavorite(dest) });
     list.push(

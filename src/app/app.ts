@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { PermissionsService } from './core/permissions.service';
+import { SessionService } from './core/session.service';
 import { UiStateService } from './core/ui-state.service';
 import { WorkbenchService, destinationFor } from './core/workbench.service';
 import { findPage } from './core/registry';
@@ -19,6 +21,9 @@ import { WorkbenchComponent } from './shell/workbench';
   selector: 'app-root',
   imports: [RouterOutlet, CommandBarComponent, ModuleExplorerComponent, WorkbenchComponent, CommandPaletteComponent, AiPanelComponent, ToastsComponent],
   template: `
+    @if (bare()) {
+      <router-outlet />
+    } @else {
     <a class="skip-link" href="#canvas" (click)="$event.preventDefault(); focusCanvas()">Skip to content</a>
     <div class="ambient" aria-hidden="true"></div>
     <div class="shell" [class.nav-collapsed]="ui.navCollapsed()" [class.wb-docked]="ui.workbenchOpen() && !ui.workbenchOverlay()" [class.ai-docked]="ui.aiOpen()">
@@ -33,6 +38,7 @@ import { WorkbenchComponent } from './shell/workbench';
     </div>
     <inf-ai-panel />
     <inf-command-palette />
+    }
     <inf-toasts />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,10 +48,17 @@ export class App {
   protected ui = inject(UiStateService);
   private wb = inject(WorkbenchService);
   private router = inject(Router);
+  private session = inject(SessionService);
+  private perms = inject(PermissionsService);
+  private url = signal(this.router.url);
+  /** The sign-in page renders on its own, without the application shell. */
+  protected bare = computed(() => !this.session.signedIn() || this.url().split('?')[0] === '/login');
 
   constructor() {
     // Record page and workspace visits (records register themselves with their title).
     this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
+      this.url.set(e.urlAfterRedirects);
+      if (this.bare()) return;
       const seg = e.urlAfterRedirects.split('?')[0].split('/').filter(Boolean);
       if (seg.length <= 3) { const d = destinationFor(seg); if (d) this.wb.visit(d); }
       document.getElementById('canvas')?.scrollTo({ top: 0 });
@@ -55,6 +68,7 @@ export class App {
   focusCanvas() { document.getElementById('canvas')?.focus(); }
 
   onKey(e: KeyboardEvent) {
+    if (this.bare()) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
     const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select, [contenteditable="true"]');
@@ -64,7 +78,7 @@ export class App {
     if (mod && k === '.') { e.preventDefault(); this.ui.workbenchOpen.update((v) => !v); return; }
     if (e.altKey && k === 'n') {
       const seg = this.router.url.split('?')[0].split('/').filter(Boolean);
-      if (seg[0] === 'm' && seg[2] && findPage(seg[1], seg[2])) { e.preventDefault(); this.router.navigate(['/m', seg[1], seg[2], 'new']); }
+      if (seg[0] === 'm' && seg[2] && findPage(seg[1], seg[2]) && this.perms.canChange(seg[1], seg[2])) { e.preventDefault(); this.router.navigate(['/m', seg[1], seg[2], 'new']); }
       return;
     }
     if (e.key === 'Escape') {

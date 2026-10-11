@@ -3,6 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { BreadcrumbService } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
+import { PermissionsService } from '../core/permissions.service';
 import { Row } from '../core/models';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
@@ -19,14 +20,17 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
     @if (page(); as p) {
       <div class="page page-list">
         <inf-page-header [crumbs]="crumbs()" [title]="p.name" [favorite]="dest()">
-          @if (selection().length) {
+          @if (selection().length && canChange()) {
             <button type="button" class="btn btn-danger-ghost" (click)="deleteSelected()" [disabled]="busy()">
               <inf-icon name="trash" [size]="15" /> Delete {{ selection().length }}
             </button>
           }
           <button type="button" class="btn btn-secondary" (click)="reload()" [disabled]="loading()" title="Refresh"><inf-icon name="refresh" [size]="15" /> Refresh</button>
-          <a class="btn btn-primary" [routerLink]="['/m', moduleId(), pageId(), 'new']" title="New (Alt+N)"><inf-icon name="plus" [size]="15" /> New {{ p.noun }}</a>
+          @if (canChange()) {
+            <a class="btn btn-primary" [routerLink]="['/m', moduleId(), pageId(), 'new']" title="New (Alt+N)"><inf-icon name="plus" [size]="15" /> New {{ p.noun }}</a>
+          }
         </inf-page-header>
+        @if (!canChange()) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
         <div class="card card-flush grid-card">
           <inf-data-grid [gridId]="moduleId() + '/' + pageId()" [columns]="p.columns" [rows]="rows()" [loading]="loading()" [noun]="p.noun"
             [initialStatus]="status() ?? ''" (open)="open($event)" (selectionChange)="selection.set($event)" />
@@ -48,6 +52,8 @@ export class ListPage {
   private toast = inject(ToastService);
   private titleSvc = inject(Title);
   private trail = inject(BreadcrumbService);
+  private perms = inject(PermissionsService);
+  protected canChange = computed(() => this.perms.canChange(this.moduleId(), this.pageId()));
 
   protected mod = computed(() => MODULE_MAP.get(this.moduleId()));
   protected page = computed(() => this.mod()?.pages.find((p) => p.id === this.pageId()));
@@ -86,6 +92,7 @@ export class ListPage {
   open(r: Row) { this.router.navigate(['/m', this.moduleId(), this.pageId(), r._id]); }
 
   deleteSelected() {
+    if (!this.canChange()) return;
     const ids = this.selection();
     const removed = this.rows().filter((r) => ids.includes(r._id));
     this.busy.set(true);

@@ -12,6 +12,7 @@
   <!-- Action bar -->
   <div class="action-bar" role="toolbar" aria-label="Company actions">
     <div class="ab-group">
+      @if (canChange()) {
       <button type="button" class="ab-btn" (click)="create()" [disabled]="editing()"><inf-icon name="plus" [size]="16" /><span>New</span></button>
       @if (!editing()) {
         <button type="button" class="ab-btn" (click)="edit()" [disabled]="!draft()" title="Edit (F2)"><inf-icon name="edit" [size]="16" /><span>Edit</span></button>
@@ -20,6 +21,9 @@
         <button type="button" class="ab-btn" (click)="discard()"><inf-icon name="x" [size]="16" /><span>Discard</span></button>
       }
       <button type="button" class="ab-btn ab-danger" (click)="remove()" [disabled]="editing() || !draft()"><inf-icon name="trash" [size]="16" /><span>Delete</span></button>
+      } @else {
+        <span class="ab-locked"><inf-icon name="lock" [size]="15" />View only</span>
+      }
     </div>
     <div class="ab-sep" aria-hidden="true"></div>
     <div class="ab-group">
@@ -27,7 +31,7 @@
         <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" /><span>{{ allOpen() ? 'Collapse all' : 'Expand all' }}</span>
       </button>
     </div>
-    <span class="ab-hint muted">@if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
+    <span class="ab-hint muted">@if (!canChange()) {Only a Super Admin can change companies} @else if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
   </div>
 
   @if (pending()) {

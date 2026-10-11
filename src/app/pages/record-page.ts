@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { BreadcrumbService } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
+import { PermissionsService } from '../core/permissions.service';
 import { fmtCell } from '../core/format';
 import { ColumnDef, Row } from '../core/models';
 import { MODULE_MAP } from '../core/registry';
@@ -33,6 +34,8 @@ export class RecordPage {
   private toast = inject(ToastService);
   private titleSvc = inject(Title);
   private trail = inject(BreadcrumbService);
+  private perms = inject(PermissionsService);
+  protected canChange = computed(() => this.perms.canChange(this.moduleId(), this.pageId()));
   private wb = inject(WorkbenchService);
 
   protected mod = computed(() => MODULE_MAP.get(this.moduleId()));
@@ -110,7 +113,7 @@ export class RecordPage {
       if (c.required) v.push(Validators.required);
       if (c.type === 'money' || c.type === 'number') v.push(Validators.min(0));
       if (c.type === 'percent') { v.push(Validators.min(0), Validators.max(100)); }
-      controls[c.key] = new FormControl({ value: row[c.key] ?? '', disabled: !!c.readonly || c.type === 'id' }, v);
+      controls[c.key] = new FormControl({ value: row[c.key] ?? '', disabled: !!c.readonly || c.type === 'id' || !this.canChange() }, v);
     }
     this.form = new FormGroup(controls);
     this.dirty.set(false);
@@ -133,6 +136,7 @@ export class RecordPage {
   }
 
   save(close = false) {
+    if (!this.canChange()) { this.toast.show('Only a Super Admin can make changes here.', 'danger'); return; }
     this.submitted.set(true);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -161,6 +165,7 @@ export class RecordPage {
   }
 
   remove() {
+    if (!this.canChange()) return;
     const r = this.record();
     if (!r) return;
     this.data.remove(this.moduleId(), this.pageId(), [r._id]).then(() => {

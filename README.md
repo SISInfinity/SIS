@@ -55,10 +55,28 @@ src/app/
 src/styles/                 tokens.css (light/dark), base, shell, components, pages
 ```
 
+### Sign-in and roles
+
+Every page needs a signed-in user; anyone else is sent to `#/login` and returned to the page they asked for after signing in.
+
+| Username | Password | Role | Can do |
+|---|---|---|---|
+| `admin` | `admin123` | Administrator | Everything except major changes. System-wide settings are view only. |
+| `superadmin` | `Super@123` | Super Administrator | Everything, including major changes. |
+
+Major changes are pages under these System administration menus: **Company Structures**, **Security and Control**, **System configuration** and **Tax Setup** (`SUPER_ADMIN_MENUS` in `core/permissions.service.ts`). For an Administrator those pages show a "View only" note, a lock in the menu, and no New, Edit, Save or Delete actions.
+
+- Five wrong passwords lock sign-in for 30 seconds.
+- "Keep me signed in on this device" keeps the session after the browser closes; otherwise it ends with the tab.
+- Favorites, recent pages and selected workspaces are kept per user.
+
+> **Security note:** sign-in currently runs in the browser so the app can be demonstrated without a server. Passwords are stored only as salted SHA-256 hashes, but anything shipped to the browser can be read and changed, so this is not a security boundary. Before production, replace `AuthService.signIn` with your identity provider (OIDC/SAML) and enforce roles and permissions on the server, and change both default passwords.
+
 ### Routes
 
 | Route | Page |
 |---|---|
+| `#/login` | Sign in |
 | `#/` | Home |
 | `#/m/:module` | Module workspace (Accounts payable has none and opens Vendor invoices) |
 | `#/m/:module/:page` | Entity list, optional `?status=` pre-filter |

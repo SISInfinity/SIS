@@ -74,13 +74,15 @@
 
   <div class="menu-anchor">
     <button type="button" class="avatar-btn" (click)="toggleProfile()" [attr.aria-expanded]="ui.profileOpen()" aria-haspopup="menu" aria-label="Account menu">
-      <span class="avatar">{{ session.user().initials }}</span>
+      <span class="avatar" [class.super]="session.isSuperAdmin()">{{ session.user().initials }}</span>
     </button>
     @if (ui.profileOpen()) {
       <div class="popover glass profile-pop" role="menu" (keydown.escape)="ui.profileOpen.set(false)">
         <div class="profile-head">
           <span class="avatar avatar-lg">{{ session.user().initials }}</span>
-          <div><strong>{{ session.user().name }}</strong><span class="muted">{{ session.user().role }}</span></div>
+          <div><strong>{{ session.user().name }}</strong><span class="muted">{{ session.user().role }}</span>
+            @if (session.isSuperAdmin()) { <span class="role-badge super"><inf-icon name="shield" [size]="12" />Can make major changes</span> }
+            @else { <span class="role-badge"><inf-icon name="lock" [size]="12" />System-wide settings are view only</span> }</div>
         </div>
         <div class="profile-entity">
           <inf-icon name="building" [size]="16" />
@@ -90,7 +92,7 @@
         <button type="button" role="menuitem" class="menu-item" (click)="ui.toggleTheme(); ui.profileOpen.set(false)"><inf-icon [name]="ui.theme() === 'dark' ? 'sun' : 'moon'" [size]="16" /> {{ ui.theme() === 'dark' ? 'Light' : 'Dark' }} theme</button>
         <button type="button" role="menuitem" class="menu-item" (click)="ui.paletteOpen.set(true); ui.profileOpen.set(false)"><inf-icon name="keyboard" [size]="16" /> Keyboard shortcuts</button>
         <div class="menu-sep"></div>
-        <button type="button" role="menuitem" class="menu-item" (click)="profileAction('Sign out')"><inf-icon name="logout" [size]="16" /> Sign out</button>
+        <button type="button" role="menuitem" class="menu-item" (click)="signOut()"><inf-icon name="logout" [size]="16" /> Sign out</button>
       </div>
       <div class="menu-scrim" (click)="ui.profileOpen.set(false)"></div>
     }

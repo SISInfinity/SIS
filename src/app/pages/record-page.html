@@ -16,15 +16,18 @@
           @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
         }
       </ng-container>
-      @if (!isNew()) {
+      @if (!isNew() && canChange()) {
         <button type="button" class="btn btn-danger-ghost" (click)="remove()" [disabled]="loading() || saving()"><inf-icon name="trash" [size]="15" /> Delete</button>
       }
       <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-      <button type="button" class="btn btn-secondary" (click)="save(true)" [disabled]="loading() || saving()">Save and close</button>
-      <button type="button" class="btn btn-primary" (click)="save()" [disabled]="loading() || saving()" title="Save (Ctrl+S)">
-        <inf-icon name="save" [size]="15" /> {{ saving() ? 'Saving…' : 'Save' }}
-      </button>
+      @if (canChange()) {
+        <button type="button" class="btn btn-secondary" (click)="save(true)" [disabled]="loading() || saving()">Save and close</button>
+        <button type="button" class="btn btn-primary" (click)="save()" [disabled]="loading() || saving()" title="Save (Ctrl+S)">
+          <inf-icon name="save" [size]="15" /> {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      }
     </inf-page-header>
+    @if (!canChange()) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
 
     @if (confirmLeave()) {
       <div class="banner tone-warning" role="alert">

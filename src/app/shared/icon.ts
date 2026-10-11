@@ -72,6 +72,8 @@ const ICONS: Record<string, string> = {
   batch: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 13h3M8 16h6"/><path d="M16.5 12.5v2l1.5 1"/>',
   company: '<path d="M4 20.5V5l8-2v17.5M12 8h8v12.5M7.5 8h1M7.5 11.5h1M7.5 15h1M15.5 12h1M15.5 15.5h1M2.5 20.5h19"/>',
   department: '<circle cx="12" cy="7" r="3"/><circle cx="5" cy="15" r="2.5"/><circle cx="19" cy="15" r="2.5"/><path d="M12 10v3M7 14l3.5-1.5M17 14l-3.5-1.5"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off': '<path d="M10.6 5.6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M6.6 6.6C3.9 8.4 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>',
   // ---- modules ----
   'invoice-out': '<path d="M6 3h9l3 3v15l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5z"/><path d="M9 9h6M9 12.5h6"/><path d="M14 16.5h4.5M16.5 14.5l2 2-2 2"/>',
   'invoice-in': '<path d="M6 3h9l3 3v15l-2.5-1.5L13 21l-2.5-1.5L8 21l-2-1.5z"/><path d="M9 9h6M9 12.5h4"/><path d="M18.5 16.5H14M16 14.5l-2 2 2 2"/>',

@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ModuleDef, PageDef } from '../core/models';
 import { MODULES, MODULE_MAP, menuGroups, pageIcon } from '../core/registry';
+import { PermissionsService } from '../core/permissions.service';
 import { ToastService } from '../core/toast.service';
 import { UiStateService } from '../core/ui-state.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
@@ -36,6 +37,7 @@ export class ModuleExplorerComponent {
   private router = inject(Router);
   private wb = inject(WorkbenchService);
   private toast = inject(ToastService);
+  protected perms = inject(PermissionsService);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
 
   protected modules = MODULES;
