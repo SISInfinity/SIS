@@ -1,0 +1,121 @@
+# SIS Infinity
+
+Enterprise resource planning front end built with Angular 21 (standalone components, signals, zoneless change detection), TypeScript, HTML and CSS. No UI library dependencies.
+
+## Run
+
+```bash
+npm install
+npm start          # http://localhost:4200
+npm run build      # production build in dist/infinity/browser
+```
+
+Node 20.19+ or 22.12+ is required.
+
+## Architecture
+
+The application is metadata-driven. One registry describes every module, entity, column, workspace KPI and work list; four page templates render all 20 modules.
+
+```
+src/app/
+  core/
+    models.ts               Domain types: ModuleDef, PageDef, ColumnDef, WorkspaceDef, KpiDef
+    registry.ts             The 20 modules, their entities, columns, workspaces and status tones
+    pools.ts                Sample-data vocabularies (all fictitious)
+    data.service.ts         Data layer: async reads with latency, CRUD, aggregates, global record search
+    insights.service.ts     Infinity AI: answers computed from live records, each linked to the rows behind it
+    ui-state.service.ts     Theme, pane and overlay state; persisted preferences
+    session.service.ts      Signed-in user; personal lists are stored under the user id
+    company.service.ts      Company details (addresses, contacts, tax, registrations, bank, trade)
+    workbench.service.ts    Favorites, recent destinations, selected workspaces (per user)
+    nav-index.ts            Destination index used by the search and command palette
+    breadcrumb.service.ts   Pages publish their trail; the command bar displays it
+    storage.ts              Guarded localStorage access (works when storage is unavailable)
+  shell/
+    command-bar             Brand, location trail (breadcrumb), one Search-or-command control, AI, notifications, theme, account
+    module-explorer         Left navigation: the 20 modules (Home is reached from the logo or the trail); a module opens its menu in a flyout to the right,
+                            where each menu (Transactions, Masters, Inquiries, Setup) expands its pages underneath;
+                            one icon expands or collapses all menus; each page has a favorite star
+    workbench               Right pane: Recent, Favorites, Selected workspaces
+    command-palette         Ctrl/Cmd+K or /: search pages and records and run commands in one place
+    ai-panel                Infinity AI assistant
+    toasts
+  shared/
+    data-grid               Sort, filter, status segments, column chooser and resize, selection, totals, CSV export, keyboard
+    charts                  Trend chart with crosshair tooltip, bar list, sparkline (hand-built SVG)
+    kpi-tile, page-header, status-pill, icon (custom line icon set)
+  pages/
+    home                    Insights, cross-module KPIs, cash flow chart, work queue, module tiles
+    workspace               Per-module workspace: KPIs, trend, status mix, action list, page links
+    list-page               Entity list for any module page
+    record-page             Record form with collapsible sections, validation, Ctrl+S
+    company/                Company (legal entity): list-and-details page with an action bar, read and edit
+                            modes (F2 to edit, Ctrl+S to save), sections that summarise themselves when
+                            collapsed, and editable address and contact tables
+src/styles/                 tokens.css (light/dark), base, shell, components, pages
+```
+
+### Routes
+
+| Route | Page |
+|---|---|
+| `#/` | Home |
+| `#/m/:module` | Module workspace (Accounts payable has none and opens Vendor invoices) |
+| `#/m/:module/:page` | Entity list, optional `?status=` pre-filter |
+| `#/m/:module/:page/:record` | Record form (`new` creates) |
+
+### Connecting a real backend
+
+Replace the bodies of `DataService.load`, `loadRecord`, `save` and `remove` with HTTP calls. Every page already treats these as asynchronous and shows skeleton states while they resolve. The aggregates (`kpi`, `monthly`, `breakdown`) map naturally to server-side analytics endpoints.
+
+### Adding an entity
+
+Add a `PageDef` to the module in `registry.ts`. Navigation, search, the command palette, grids and forms pick it up automatically.
+
+### Module menus
+
+By default a module's menus are Transactions, Masters, Inquiries and Setup. A module can define its own menus and their order with `menus`, and each page names its menu in `group`. System administration uses this:
+
+| Menu | Pages |
+|---|---|
+| Company Structures | Company, Company hierarchies, Departments |
+| Data management | Data entities, Data templates, Migration history |
+| Device setup | Device list, Device logs, Devices configuration |
+| Email setup | Email templates, Email history, Email configuration |
+| Integration | Integrations, Endpoints, Integration logs |
+| Report setup | Report designer, Report mapping, Report configuration |
+| Security and Control | Users, Role assign, Segregation of duties, License configuration (user licences), Security configuration |
+| System configuration | License configuration (subscriptions), Feature management, Batch jobs, System configuration |
+| Tax Setup | Tax codes, Tax groups, Tax Assign |
+
+## Keyboard
+
+| Keys | Action |
+|---|---|
+| Ctrl/Cmd + K or / | Search or run a command |
+| Ctrl/Cmd + J | Infinity AI |
+| Ctrl/Cmd + B | Collapse or expand navigation |
+| Ctrl/Cmd + . | Show or hide the workbench |
+| Alt + N | New record on the current list |
+| ↑ ↓ Home End PgUp PgDn | Move through grid rows |
+| Space / Enter | Select / open a row |
+| Ctrl/Cmd + S, Esc | Save / close a record |
+| → / ← / Esc in Module Explorer | Open a module's menu / close a menu or the flyout |
+
+### Company creation rules
+
+| Item | Rule |
+|---|---|
+| Company code | Required, up to 5 capital letters or digits, can't change after creation |
+| Name, Company type, Country | Required |
+| Parent company | Optional |
+| Legal address, Contact details, Bank accounts, Number sequences | Optional at creation |
+| Company registration numbers | Required before the company can be set to Active (trade license number and a valid expiry date) |
+| Tax registration number | Required when the VAT registration type is not "Not registered"; 15 digits (UAE, Saudi Arabia, Bahrain) or OM plus 10 digits (Oman) |
+| Foreign trade and logistics, Branding | Optional |
+
+New companies start Inactive, so they can be created with only the required fields. Optional table rows (addresses, contacts, bank accounts, sequences) are validated only when present. Choosing a country on a new company fills in currency, time zone, language and tax authority. The setup checklist at the top of the record shows which sections are complete.
+
+### Per-user favorites
+
+Favorites, recent destinations and selected workspaces belong to the signed-in user (`SessionService.user`) and are stored under `infinity.user.<id>.*`. A page starred in the module menu, on the page header or from the command palette is the same favorite everywhere for that user. In this build they persist in the browser; to share them across devices, load and save these three lists through your user-preferences API in `WorkbenchService.load()` and its save effects.

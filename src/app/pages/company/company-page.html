@@ -1,0 +1,354 @@
+<div class="page page-company">
+  <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New company' : (draft()?.name ?? 'Company')" [favorite]="dest()">
+    <ng-container titleExtra>
+      @if (draft(); as d) {
+        @if (!isNew()) { <span class="record-code">{{ d.id }}</span> <inf-status [value]="d.status" /> }
+        @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
+        @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+      }
+    </ng-container>
+  </inf-page-header>
+
+  <!-- Action bar -->
+  <div class="action-bar" role="toolbar" aria-label="Company actions">
+    <div class="ab-group">
+      <button type="button" class="ab-btn" (click)="create()" [disabled]="editing()"><inf-icon name="plus" [size]="16" /><span>New</span></button>
+      @if (!editing()) {
+        <button type="button" class="ab-btn" (click)="edit()" [disabled]="!draft()" title="Edit (F2)"><inf-icon name="edit" [size]="16" /><span>Edit</span></button>
+      } @else {
+        <button type="button" class="ab-btn ab-primary" (click)="save()" [disabled]="saving()" title="Save (Ctrl+S)"><inf-icon name="save" [size]="16" /><span>{{ saving() ? 'Saving…' : (isNew() ? 'Create' : 'Save') }}</span></button>
+        <button type="button" class="ab-btn" (click)="discard()"><inf-icon name="x" [size]="16" /><span>Discard</span></button>
+      }
+      <button type="button" class="ab-btn ab-danger" (click)="remove()" [disabled]="editing() || !draft()"><inf-icon name="trash" [size]="16" /><span>Delete</span></button>
+    </div>
+    <div class="ab-sep" aria-hidden="true"></div>
+    <div class="ab-group">
+      <button type="button" class="ab-btn" (click)="toggleAll()" [attr.aria-pressed]="allOpen()">
+        <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" /><span>{{ allOpen() ? 'Collapse all' : 'Expand all' }}</span>
+      </button>
+    </div>
+    <span class="ab-hint muted">@if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
+  </div>
+
+  @if (pending()) {
+    <div class="banner tone-warning" role="alert">
+      <inf-icon name="alert" [size]="16" />
+      <span>{{ draft()?.id || 'This company' }} has unsaved changes. Save them before opening {{ pending() }}?</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="discard()">Discard changes</button>
+      <button type="button" class="btn btn-primary btn-sm" (click)="save()">Save and continue</button>
+    </div>
+  }
+
+  <div class="co-layout">
+    <!-- List pane -->
+    <aside class="co-list card" aria-label="Companies">
+      <label class="field-search co-filter">
+        <inf-icon name="filter" [size]="14" />
+        <input type="search" [value]="filter()" (input)="filter.set($any($event.target).value)" placeholder="Filter companies" aria-label="Filter companies" />
+      </label>
+      <div class="co-items" role="listbox" aria-label="Company list" (keydown)="listKey($event)">
+        @if (loading()) {
+          @for (i of [0, 1, 2, 3, 4, 5]; track i) { <div class="co-item" aria-hidden="true"><span class="sk" style="width: 70%"></span></div> }
+        } @else {
+          @for (r of filtered(); track r._id) {
+            <button type="button" class="co-item" role="option" [id]="'co-' + r['id']" [class.on]="r['id'] === selectedId() && !isNew()"
+              [attr.aria-selected]="r['id'] === selectedId() && !isNew()" [attr.tabindex]="r['id'] === selectedId() ? 0 : -1" (click)="choose('' + r['id'])">
+              <span class="co-code">{{ r['id'] }}</span>
+              <span class="co-text"><span class="co-name">{{ r['name'] }}</span><span class="co-meta">{{ r['country'] }}</span></span>
+              @if (r['status'] !== 'Active') { <inf-status [value]="r['status']" /> }
+            </button>
+          } @empty {
+            <p class="wb-empty">No companies match “{{ filter() }}”.</p>
+          }
+          @if (isNew()) {
+            <div class="co-item on co-new"><span class="co-code">{{ draft()?.id || 'New' }}</span><span class="co-text"><span class="co-name">{{ draft()?.name || 'Unnamed company' }}</span></span></div>
+          }
+        }
+      </div>
+      <div class="co-count muted">{{ rows().length }} companies</div>
+    </aside>
+
+    <!-- Details -->
+    <section class="co-detail" [class.is-editing]="editing()" aria-label="Company details">
+      @if (draft(); as d) {
+        <!-- Setup progress -->
+        <div class="setup card" [class.complete]="progress().done === progress().total">
+          <div class="setup-head">
+            <div>
+              <h2>{{ isNew() ? 'Create the company with the required fields' : (progress().done === progress().total ? 'Setup complete' : 'Company setup') }}</h2>
+              <p class="muted">@if (isNew()) {Fill in General to create it. Everything else can be added afterwards.} @else {{{ progress().done }} of {{ progress().total }} sections set up}</p>
+            </div>
+            <div class="setup-bar" role="progressbar" [attr.aria-valuenow]="progress().done" aria-valuemin="0" [attr.aria-valuemax]="progress().total" aria-label="Setup progress">
+              <span [style.width.%]="(progress().done / progress().total) * 100"></span>
+            </div>
+          </div>
+          <div class="setup-chips">
+            @for (c of checklist(); track c.id) {
+              <button type="button" class="setup-chip" [class.done]="c.done" [class.err]="sectionErrors().has(c.id)" [class.req]="ruleActive(c)" (click)="goTo(c.id)"
+                [attr.title]="ruleHint(c)">
+                <inf-icon [name]="sectionErrors().has(c.id) ? 'alert' : c.done ? 'check' : 'chevron-right'" [size]="13" />{{ c.title }}
+              </button>
+            }
+          </div>
+        </div>
+
+        @for (s of sections; track s.id) {
+          <div class="ftab card" [class.open]="isOpen(s.id)" [class.has-error]="sectionErrors().has(s.id)" [id]="'fts-' + s.id">
+            <button type="button" class="ftab-head" (click)="toggle(s.id)" [attr.aria-expanded]="isOpen(s.id)" [attr.aria-controls]="'ft-' + s.id">
+              <inf-icon class="ftab-chev" name="chevron-right" [size]="15" />
+              <h2>{{ s.title }}</h2>
+              <span class="rule-tag" [class.on]="ruleActive(s)" [attr.title]="ruleHint(s)">{{ ruleLabel(s) }}</span>
+              @if (sectionErrors().has(s.id)) { <span class="ftab-err"><inf-icon name="alert" [size]="13" />Needs attention</span> }
+              @else if (!isOpen(s.id)) { <span class="ftab-summary">@for (v of summary(s.id); track $index) {<span>{{ v }}</span>}</span> }
+            </button>
+
+            @if (isOpen(s.id)) {
+              <div class="ftab-body" [id]="'ft-' + s.id">
+                @switch (s.id) {
+                  @case ('general') {
+                    <div class="fgroups">
+                      <fieldset class="fgroup"><legend>Identification</legend>
+                        <inf-cfield label="Company code" [value]="d.id" (valueChange)="setCode($event)" [editing]="editing()" [locked]="!isNew()" [required]="true"
+                          [maxLength]="5" [mono]="true" [error]="err('id')" placeholder="AE03" [hint]="isNew() ? 'Up to 5 letters or digits. Can’t be changed later.' : ''" />
+                        <inf-cfield label="Name" [(value)]="d.name" (valueChange)="changed()" [editing]="editing()" [required]="true" [error]="err('name')" [wide]="true" />
+                        <inf-cfield label="Company type" type="select" [options]="companyTypeOptions" [(value)]="d.companyType" (valueChange)="changed()" [editing]="editing()" [required]="true" [error]="err('companyType')" [wide]="true" />
+                        <inf-cfield label="Search name" [(value)]="d.searchName" (valueChange)="changed()" [editing]="editing()" hint="Optional. Defaults to the first words of the name." />
+                      </fieldset>
+                      <fieldset class="fgroup"><legend>Location</legend>
+                        <inf-cfield label="Country" type="select" [options]="countries" [value]="d.country" (valueChange)="setCountry($event)" [editing]="editing()" [required]="true" [error]="err('country')"
+                          [hint]="isNew() ? 'Sets the currency, time zone and tax authority.' : ''" />
+                        <inf-cfield label="Accounting currency" type="select" [options]="currencies" [(value)]="d.currency" (valueChange)="changed()" [editing]="editing()" [locked]="!isNew()" />
+                        <inf-cfield label="Language" type="select" [options]="languages" [(value)]="d.language" (valueChange)="changed()" [editing]="editing()" />
+                        <inf-cfield label="Time zone" type="select" [options]="timeZones" [(value)]="d.timeZone" (valueChange)="changed()" [editing]="editing()" />
+                      </fieldset>
+                      <fieldset class="fgroup"><legend>Structure</legend>
+                        <inf-cfield label="Parent company" type="select" [options]="parents()" [(value)]="d.parent" (valueChange)="changed()" [editing]="editing()" hint="Optional." />
+                        <inf-cfield label="Fiscal calendar" type="select" [options]="calendars" [(value)]="d.fiscalCalendar" (valueChange)="changed()" [editing]="editing()" />
+                        <inf-cfield label="Status" type="select" [options]="statuses" [(value)]="d.status" (valueChange)="changed()" [editing]="editing()"
+                          [hint]="d.status === 'Inactive' ? 'Set to Active once registration numbers are added.' : ''" />
+                      </fieldset>
+                    </div>
+                    @if (editing() && !isNew()) { <p class="ftab-note muted">The company code and accounting currency can't change after the company is created.</p> }
+                  }
+
+                  @case ('address') {
+                    <div class="sub-grid-wrap">
+                      <table class="sub-grid">
+                        <thead><tr><th>Name</th><th>Address</th><th>City</th><th>Purpose</th><th class="c">Primary</th>@if (editing()) {<th class="c"><span class="sr-only">Remove</span></th>}</tr></thead>
+                        <tbody>
+                          @for (a of d.addresses; track a.id; let i = $index) {
+                            <tr [class.invalid]="!!err('addr' + i)">
+                              @if (editing()) {
+                                <td><input [value]="a.name" (input)="a.name = $any($event.target).value; changed()" aria-label="Address name" /></td>
+                                <td><input [value]="a.street" (input)="a.street = $any($event.target).value; changed()" aria-label="Street address" placeholder="Building, street, area" /></td>
+                                <td><input [value]="a.city" (input)="a.city = $any($event.target).value; changed()" aria-label="City" /></td>
+                                <td><select (change)="a.purpose = $any($event.target).value; changed()" aria-label="Purpose">@for (o of purposes; track o) {<option [value]="o" [selected]="o === a.purpose">{{ o }}</option>}</select></td>
+                                <td class="c"><input type="radio" name="primary-address" [checked]="a.primary" (change)="setPrimaryAddress(i)" aria-label="Primary address" /></td>
+                                <td class="c"><button type="button" class="icon-btn sm" (click)="removeAt(d.addresses, i)" [attr.aria-label]="'Remove ' + (a.name || 'address')"><inf-icon name="trash" [size]="14" /></button></td>
+                              } @else {
+                                <td class="strong">{{ a.name }}</td><td>{{ a.street }}</td><td>{{ a.city }}</td>
+                                <td>@if (a.purpose === 'Legal') {<span class="purpose-legal">Legal</span>} @else {{{ a.purpose }}}</td>
+                                <td class="c">@if (a.primary) {<inf-icon class="yes" name="check" [size]="15" /><span class="sr-only">Primary</span>}</td>
+                              }
+                            </tr>
+                            @if (err('addr' + i)) { <tr class="row-error"><td [attr.colspan]="6">{{ err('addr' + i) }}</td></tr> }
+                          } @empty {
+                            <tr><td [attr.colspan]="editing() ? 6 : 5" class="sub-empty">No legal address yet. You can add it now or after the company is created.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (editing()) { <button type="button" class="btn btn-ghost btn-sm add-row" (click)="addAddress()"><inf-icon name="plus" [size]="14" /> Add address</button> }
+                  }
+
+                  @case ('contacts') {
+                    <div class="sub-grid-wrap">
+                      <table class="sub-grid">
+                        <thead><tr><th>Description</th><th>Type</th><th>Contact</th><th class="c">Primary</th>@if (editing()) {<th class="c"><span class="sr-only">Remove</span></th>}</tr></thead>
+                        <tbody>
+                          @for (c of d.contacts; track c.id; let i = $index) {
+                            <tr [class.invalid]="!!err('contact' + i)">
+                              @if (editing()) {
+                                <td><input [value]="c.description" (input)="c.description = $any($event.target).value; changed()" aria-label="Description" /></td>
+                                <td><select (change)="c.type = $any($event.target).value; changed()" aria-label="Contact type">@for (o of contactTypes; track o) {<option [value]="o" [selected]="o === c.type">{{ o }}</option>}</select></td>
+                                <td><input [value]="c.value" (input)="c.value = $any($event.target).value; changed()" aria-label="Contact" /></td>
+                                <td class="c"><input type="checkbox" [checked]="c.primary" (change)="setPrimaryContact(i)" [attr.aria-label]="'Primary ' + c.type" /></td>
+                                <td class="c"><button type="button" class="icon-btn sm" (click)="removeAt(d.contacts, i)" [attr.aria-label]="'Remove ' + (c.description || 'contact')"><inf-icon name="trash" [size]="14" /></button></td>
+                              } @else {
+                                <td class="strong">{{ c.description }}</td>
+                                <td><span class="type-tag"><inf-icon [name]="c.type === 'Email' ? 'mail' : c.type === 'Website' ? 'portal' : 'keyboard'" [size]="13" />{{ c.type }}</span></td>
+                                <td class="mono">{{ c.value }}</td>
+                                <td class="c">@if (c.primary) {<inf-icon class="yes" name="check" [size]="15" /><span class="sr-only">Primary</span>}</td>
+                              }
+                            </tr>
+                            @if (err('contact' + i)) { <tr class="row-error"><td [attr.colspan]="5">{{ err('contact' + i) }}</td></tr> }
+                          } @empty {
+                            <tr><td [attr.colspan]="editing() ? 5 : 4" class="sub-empty">No contact details yet. You can add them now or later.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (editing()) { <button type="button" class="btn btn-ghost btn-sm add-row" (click)="addContact()"><inf-icon name="plus" [size]="14" /> Add contact</button> }
+                  }
+
+                  @case ('registration') {
+                    <p class="rule-note" [class.on]="needsRegistration()">
+                      <inf-icon [name]="needsRegistration() ? 'alert' : 'info'" [size]="15" />
+                      @if (needsRegistration()) { This company is Active, so the trade license number and expiry date are required. }
+                      @else { Optional while the company is Inactive. The trade license number and expiry date are required to set it to Active. }
+                    </p>
+                    <div class="fgroups">
+                      <fieldset class="fgroup"><legend>Trade license</legend>
+                        <inf-cfield label="License number" [(value)]="d.tradeLicense" (valueChange)="changed()" [editing]="editing()" [mono]="true" [required]="needsRegistration()" [error]="err('tradeLicense')" />
+                        <inf-cfield label="Expiry date" type="date" [(value)]="d.licenseExpiry" (valueChange)="changed()" [editing]="editing()" [required]="needsRegistration()" [error]="err('licenseExpiry')" />
+                        <inf-cfield label="Issuing authority" [(value)]="d.licenseAuthority" (valueChange)="changed()" [editing]="editing()" [wide]="true" />
+                      </fieldset>
+                      <fieldset class="fgroup"><legend>Other registrations</legend>
+                        <inf-cfield label="Chamber of commerce number" [(value)]="d.chamberNumber" (valueChange)="changed()" [editing]="editing()" [mono]="true" hint="Optional." />
+                        <inf-cfield label="Establishment card" [(value)]="d.establishmentCard" (valueChange)="changed()" [editing]="editing()" [mono]="true" hint="Optional." />
+                      </fieldset>
+                    </div>
+                  }
+
+                  @case ('tax') {
+                    <p class="rule-note" [class.on]="needsTrn()">
+                      <inf-icon [name]="needsTrn() ? 'alert' : 'info'" [size]="15" />
+                      @if (needsTrn()) { Registered for VAT, so the tax registration number is required. }
+                      @else { Not registered for VAT. Choose a VAT registration type to enter the tax registration number. }
+                    </p>
+                    <div class="fgroups">
+                      <fieldset class="fgroup"><legend>VAT registration</legend>
+                        <inf-cfield label="VAT registration type" type="select" [options]="vatTypes" [(value)]="d.vatGroup" (valueChange)="changed()" [editing]="editing()" />
+                        @if (needsTrn() || d.trn) {
+                          <inf-cfield label="Tax registration number (TRN)" [(value)]="d.trn" (valueChange)="changed()" [editing]="editing()" [mono]="true" [maxLength]="trnMax()"
+                            [required]="needsTrn()" [error]="err('trn')" [wide]="true" [hint]="d.country === 'Oman' ? 'OM followed by 10 digits.' : '15 digits.'" />
+                          <inf-cfield label="Registered on" type="date" [(value)]="d.taxRegisteredOn" (valueChange)="changed()" [editing]="editing()" />
+                        }
+                      </fieldset>
+                      <fieldset class="fgroup"><legend>Filing</legend>
+                        <inf-cfield label="Tax authority" [(value)]="d.taxAuthority" (valueChange)="changed()" [editing]="editing()" [wide]="true" />
+                        <inf-cfield label="Filing period" type="select" [options]="periods" [(value)]="d.taxPeriod" (valueChange)="changed()" [editing]="editing()" />
+                      </fieldset>
+                    </div>
+                  }
+
+                  @case ('bank') {
+                    <div class="sub-grid-wrap">
+                      <table class="sub-grid">
+                        <thead><tr><th>Bank</th><th>Account name</th><th>Account number</th><th>IBAN</th><th>SWIFT</th><th>Currency</th><th class="c">Primary</th>@if (editing()) {<th class="c"><span class="sr-only">Remove</span></th>}</tr></thead>
+                        <tbody>
+                          @for (b of d.bankAccounts; track b.id; let i = $index) {
+                            <tr [class.invalid]="!!err('bank' + i)">
+                              @if (editing()) {
+                                <td><input [value]="b.bank" (input)="b.bank = $any($event.target).value; changed()" aria-label="Bank" /></td>
+                                <td><input [value]="b.accountName" (input)="b.accountName = $any($event.target).value; changed()" aria-label="Account name" /></td>
+                                <td><input class="mono" [value]="b.accountNumber" (input)="b.accountNumber = $any($event.target).value; changed()" aria-label="Account number" /></td>
+                                <td><input class="mono" [value]="b.iban" (input)="b.iban = $any($event.target).value.toUpperCase(); changed()" aria-label="IBAN" /></td>
+                                <td><input class="mono" [value]="b.swift" maxlength="11" (input)="b.swift = $any($event.target).value.toUpperCase(); changed()" aria-label="SWIFT" /></td>
+                                <td><select (change)="b.currency = $any($event.target).value; changed()" aria-label="Currency">@for (o of currencies; track o) {<option [value]="o" [selected]="o === b.currency">{{ o }}</option>}</select></td>
+                                <td class="c"><input type="radio" name="primary-bank" [checked]="b.primary" (change)="setPrimaryBank(i)" aria-label="Primary account" /></td>
+                                <td class="c"><button type="button" class="icon-btn sm" (click)="removeAt(d.bankAccounts, i)" [attr.aria-label]="'Remove ' + (b.accountName || 'account')"><inf-icon name="trash" [size]="14" /></button></td>
+                              } @else {
+                                <td class="strong">{{ b.bank }}</td><td>{{ b.accountName }}</td><td class="mono">{{ b.accountNumber }}</td><td class="mono">{{ b.iban }}</td><td class="mono">{{ b.swift }}</td><td>{{ b.currency }}</td>
+                                <td class="c">@if (b.primary) {<inf-icon class="yes" name="check" [size]="15" /><span class="sr-only">Primary</span>}</td>
+                              }
+                            </tr>
+                            @if (err('bank' + i)) { <tr class="row-error"><td [attr.colspan]="8">{{ err('bank' + i) }}</td></tr> }
+                          } @empty {
+                            <tr><td [attr.colspan]="editing() ? 8 : 7" class="sub-empty">No bank accounts yet. You can add them after the company is created.</td></tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                    @if (editing()) { <button type="button" class="btn btn-ghost btn-sm add-row" (click)="addBank()"><inf-icon name="plus" [size]="14" /> Add bank account</button> }
+                  }
+
+                  @case ('trade') {
+                    <div class="fgroups">
+                      <fieldset class="fgroup"><legend>Customs</legend>
+                        <inf-cfield label="Customs code" [(value)]="d.customsCode" (valueChange)="changed()" [editing]="editing()" [mono]="true" hint="Optional." />
+                        <inf-cfield label="Main port of entry" [(value)]="d.portOfEntry" (valueChange)="changed()" [editing]="editing()" hint="Optional." />
+                        <inf-cfield label="Default delivery terms" type="select" [options]="incoterms" [(value)]="d.incoterms" (valueChange)="changed()" [editing]="editing()" hint="Optional." />
+                      </fieldset>
+                    </div>
+                  }
+
+                  @case ('sequences') {
+                    @if (!d.numberSequences.length) {
+                      <div class="seq-empty">
+                        <p><strong>No number sequences set.</strong> @if (isNew()) {You can skip this. Standard sequences can be added after the company is created.} @else {Documents for this company will use the group defaults until sequences are set.}</p>
+                        @if (editing()) {
+                          <button type="button" class="btn btn-secondary btn-sm" (click)="useStandardSequences()" [disabled]="!d.id"><inf-icon name="batch" [size]="14" /> Use standard sequences</button>
+                          @if (!d.id) { <span class="muted">Enter a company code first.</span> }
+                        }
+                      </div>
+                    } @else {
+                      <div class="sub-grid-wrap">
+                        <table class="sub-grid">
+                          <thead><tr><th>Document</th><th>Format</th><th>Next number</th><th>Example</th>@if (editing()) {<th class="c"><span class="sr-only">Remove</span></th>}</tr></thead>
+                          <tbody>
+                            @for (q of d.numberSequences; track q.id; let i = $index) {
+                              <tr [class.invalid]="!!err('seq' + i)">
+                                @if (editing()) {
+                                  <td><select (change)="q.document = $any($event.target).value; changed()" aria-label="Document">@for (o of sequenceDocs; track o) {<option [value]="o" [selected]="o === q.document">{{ o }}</option>}</select></td>
+                                  <td><input class="mono" [value]="q.format" (input)="q.format = $any($event.target).value.toUpperCase(); changed()" aria-label="Format" placeholder="SO-AE03-######" /></td>
+                                  <td><input class="mono" [value]="q.next" (input)="setSeqNext(q, $any($event.target).value)" aria-label="Next number" /></td>
+                                } @else {
+                                  <td class="strong">{{ q.document }}</td><td class="mono">{{ q.format }}</td><td class="mono">{{ q.next }}</td>
+                                }
+                                <td class="mono muted">{{ seqExample(q) }}</td>
+                                @if (editing()) {
+                                  <td class="c"><button type="button" class="icon-btn sm" (click)="removeAt(d.numberSequences, i)" [attr.aria-label]="'Remove ' + q.document"><inf-icon name="trash" [size]="14" /></button></td>
+                                }
+                              </tr>
+                              @if (err('seq' + i)) { <tr class="row-error"><td [attr.colspan]="5">{{ err('seq' + i) }}</td></tr> }
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                      @if (editing()) { <button type="button" class="btn btn-ghost btn-sm add-row" (click)="addSequence()"><inf-icon name="plus" [size]="14" /> Add sequence</button> }
+                    }
+                  }
+
+                  @case ('branding') {
+                    <div class="brand-grid">
+                      <div class="brand-logo">
+                        <span class="cf-label">Logo</span>
+                        <div class="logo-box" [style.--brand]="d.branding.color">
+                          @if (d.branding.logo) { <img [src]="d.branding.logo" alt="Company logo" /> }
+                          @else { <span class="logo-placeholder">{{ d.id || '—' }}</span> }
+                        </div>
+                        @if (editing()) {
+                          <div class="logo-actions">
+                            <label class="btn btn-secondary btn-sm"><inf-icon name="download" [size]="14" /> {{ d.branding.logo ? 'Replace logo' : 'Upload logo' }}
+                              <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" (change)="pickLogo($any($event.target))" hidden /></label>
+                            @if (d.branding.logo) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearLogo()">Remove</button> }
+                          </div>
+                          <span class="cf-hint">PNG, JPG, SVG or WebP, up to 300 KB. Shown on printed documents.</span>
+                        }
+                      </div>
+                      <div class="fgroup">
+                        <div class="cfield field">
+                          <label class="cf-label" for="brand-color">Brand color</label>
+                          @if (editing()) {
+                            <div class="color-row"><input id="brand-color" type="color" [value]="d.branding.color" (input)="d.branding.color = $any($event.target).value; changed()" /><span class="mono">{{ d.branding.color }}</span></div>
+                          } @else {
+                            <div class="cf-value"><span class="swatch" [style.background]="d.branding.color"></span><span class="mono">{{ d.branding.color }}</span></div>
+                          }
+                        </div>
+                        <inf-cfield label="Name on documents" [(value)]="d.branding.documentName" (valueChange)="changed()" [editing]="editing()" [wide]="true" hint="Optional. Defaults to the company name." />
+                        <inf-cfield label="Document footer" [(value)]="d.branding.footer" (valueChange)="changed()" [editing]="editing()" [wide]="true" hint="Optional." />
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      } @else if (!loading()) {
+        <div class="card empty"><inf-icon name="company" [size]="22" /><p><strong>No company selected.</strong> Choose one from the list or create a new company.</p></div>
+      }
+    </section>
+  </div>
+</div>

@@ -1,0 +1,78 @@
+<div class="page">
+  <inf-page-header [crumbs]="crumbs()" [title]="ws().name" [subtitle]="mod().summary" [favorite]="dest()">
+    <button type="button" class="btn btn-secondary" (click)="wb.togglePin(mod().id)" [attr.aria-pressed]="wb.isPinned(mod().id)">
+      <inf-icon name="pin" [size]="15" /> {{ wb.isPinned(mod().id) ? 'Remove from selected' : 'Add to selected' }}
+    </button>
+    <a class="btn btn-primary" [routerLink]="['/m', mod().id, mod().pages[0].id, 'new']"><inf-icon name="plus" [size]="15" /> New {{ mod().pages[0].noun }}</a>
+  </inf-page-header>
+
+  <section class="kpi-row kpi-row-4" aria-label="Key figures">
+    @for (x of kpis(); track x.k.label) {
+      <inf-kpi [label]="x.k.label" [value]="x.value" [trend]="x.trend" [goodWhen]="x.k.goodWhen ?? 'up'" [loading]="loading()"
+        [route]="['/m', mod().id, x.k.page]" [query]="x.query" />
+    }
+  </section>
+
+  <div class="ws-grid">
+    <section class="card" aria-labelledby="trend-h">
+      <header class="card-head"><h2 id="trend-h">{{ ws().trend.label }}</h2><span class="muted">Last 6 months{{ trend()?.money ? ', AED' : '' }}</span></header>
+      @if (trend(); as t) { <inf-trend-chart [series]="t.series" [labels]="t.labels" [prefix]="t.money ? 'AED ' : ''" /> }
+      @else { <div class="sk sk-chart" aria-hidden="true"></div> }
+    </section>
+    <section class="card" aria-labelledby="mix-h">
+      <header class="card-head"><h2 id="mix-h">{{ ws().breakdown.label }}</h2></header>
+      @if (loading()) {
+        @for (i of [0, 1, 2, 3, 4]; track i) { <span class="sk" style="height: 22px; margin: 10px 0" aria-hidden="true"></span> }
+      } @else {
+        <inf-bar-list [items]="breakdown()" [status]="breakdownIsStatus()" />
+      }
+    </section>
+  </div>
+
+  <div class="ws-grid ws-grid-b">
+    <section class="card card-flush" aria-labelledby="act-h">
+      <header class="card-head pad">
+        <h2 id="act-h">{{ ws().actions.label }}</h2>
+        @if (!loading()) { <span class="count-pill">{{ actionTotal() }}</span> }
+        <a class="btn btn-ghost btn-sm push" [routerLink]="['/m', mod().id, ws().actions.page]"
+          [queryParams]="ws().actions.field === 'status' && ws().actions.in.length === 1 ? { status: ws().actions.in[0] } : null">View all</a>
+      </header>
+      <div class="mini-table-wrap">
+        <table class="mini-table">
+          <thead><tr>@for (c of actionCols(); track c.key) { <th [class.num]="c.type === 'money' || c.type === 'number'">{{ c.label }}</th> }</tr></thead>
+          <tbody>
+            @if (loading()) {
+              @for (i of [0, 1, 2, 3, 4]; track i) { <tr aria-hidden="true">@for (c of actionCols(); track c.key) { <td><span class="sk"></span></td> }</tr> }
+            } @else {
+              @for (r of actionRows(); track r._id) {
+                <tr (click)="openRow(r._id)" class="clickable">
+                  @for (c of actionCols(); track c.key; let first = $first) {
+                    <td [class.num]="c.type === 'money' || c.type === 'number'">
+                      @if (first) { <a class="cell-link" [routerLink]="['/m', mod().id, ws().actions.page, r._id]" (click)="$event.stopPropagation()">{{ r[c.key] }}</a> }
+                      @else if (c.type === 'status') { <inf-status [value]="r[c.key]" /> }
+                      @else { {{ fmt(r[c.key], c.type) }} }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="actionCols().length"><div class="empty"><inf-icon name="check" [size]="20" /><p>All clear. Nothing needs attention here.</p></div></td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="links-h">
+      <header class="card-head"><h2 id="links-h">Pages</h2></header>
+      @for (g of groups(); track g.name) {
+        <div class="link-group">
+          <h3>{{ g.name }}</h3>
+          @for (p of g.pages; track p.id) {
+            <a class="link-row" [routerLink]="['/m', mod().id, p.id]"><span>{{ p.name }}</span><inf-icon name="chevron-right" [size]="14" /></a>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</div>

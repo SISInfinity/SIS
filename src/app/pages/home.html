@@ -1,0 +1,97 @@
+<div class="page page-home">
+  <header class="home-head">
+    <div>
+      <p class="home-date">{{ today }}</p>
+      <h1>{{ greeting }}, {{ session.user().firstName }}</h1>
+    </div>
+    <div class="page-actions">
+      <button type="button" class="btn btn-secondary" (click)="ui.paletteOpen.set(true)"><inf-icon name="search" [size]="15" /> Search</button>
+      <button type="button" class="btn btn-ai" (click)="ui.aiOpen.set(true)"><inf-icon name="sparkle" [size]="15" /> Ask AI</button>
+    </div>
+  </header>
+
+  <section class="insight-strip ai-surface" aria-labelledby="insights-h">
+    <div class="insight-strip-head">
+      <span class="ai-mark sm"><inf-icon name="sparkle" [size]="14" /></span>
+      <h2 id="insights-h">Insights for today</h2>
+    </div>
+    <div class="insight-cards">
+      @if (loading()) {
+        @for (i of [0, 1, 2]; track i) {
+          <div class="insight-card" aria-hidden="true"><span class="sk sk-label"></span><span class="sk"></span><span class="sk" style="width:60%"></span></div>
+        }
+      } @else {
+        @for (c of cards(); track c.title) {
+          <article class="insight-card">
+            <h3><i class="dot tone-{{ c.tone }}" aria-hidden="true"></i>{{ c.title }}</h3>
+            <p>{{ c.detail }}</p>
+            <a class="insight-link" [routerLink]="c.link.route" [queryParams]="c.link.query">{{ c.link.label }}<inf-icon name="arrow-right" [size]="13" /></a>
+          </article>
+        }
+      }
+    </div>
+  </section>
+
+  <section class="kpi-row" aria-label="Key figures">
+    @for (k of kpis(); track k.def.label) {
+      <inf-kpi [label]="k.def.label" [value]="k.value" [trend]="k.trend" [goodWhen]="k.def.goodWhen ?? 'up'" [loading]="loading()" [route]="k.route" [query]="k.query ?? null" />
+    }
+  </section>
+
+  <div class="home-grid">
+    <section class="card" aria-labelledby="flow-h">
+      <header class="card-head">
+        <h2 id="flow-h">Invoiced in and out</h2>
+        <span class="muted">Last 4 months, AED</span>
+      </header>
+      @if (flow(); as f) {
+        <inf-trend-chart [series]="f.series" [labels]="f.labels" prefix="AED " />
+      } @else {
+        <div class="sk sk-chart" aria-hidden="true"></div>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="queue-h">
+      <header class="card-head">
+        <h2 id="queue-h">Work queue</h2>
+        <span class="muted">Across modules</span>
+      </header>
+      <ul class="queue">
+        @if (loading()) {
+          @for (i of [0, 1, 2, 3, 4]; track i) { <li aria-hidden="true"><span class="sk" style="width:100%; height: 34px"></span></li> }
+        } @else {
+          @for (q of queue(); track q.label + q.module) {
+            <li>
+              <button type="button" class="queue-item" (click)="go(q.route, q.query)">
+                <span class="queue-icon"><inf-icon [name]="q.icon" [size]="15" /></span>
+                <span class="queue-text"><span>{{ q.label }}</span><small>{{ q.module }}</small></span>
+                <span class="queue-count">{{ q.count }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="wb-empty">Nothing is waiting on you.</li>
+          }
+        }
+      </ul>
+    </section>
+  </div>
+
+  <section aria-labelledby="modules-h">
+    <header class="section-head">
+      <h2 id="modules-h">Modules</h2>
+      <span class="muted">20 modules</span>
+    </header>
+    <div class="module-tiles">
+      @for (t of tiles(); track t.m.id) {
+        <a class="module-tile" [routerLink]="moduleRoute(t.m.id)">
+          <span class="module-icon"><inf-icon [name]="t.m.icon" [size]="20" /></span>
+          <span class="module-name">{{ t.m.name }}</span>
+          <span class="module-sum">{{ t.m.summary }}</span>
+          <span class="module-fig">
+            @if (loading()) { <span class="sk" style="width: 70%"></span> } @else { {{ t.figure }} }
+          </span>
+        </a>
+      }
+    </div>
+  </section>
+</div>

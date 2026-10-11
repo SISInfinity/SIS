@@ -1,0 +1,77 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter } from 'rxjs';
+import { UiStateService } from './core/ui-state.service';
+import { WorkbenchService, destinationFor } from './core/workbench.service';
+import { findPage } from './core/registry';
+import { AiPanelComponent } from './shell/ai-panel';
+import { CommandBarComponent } from './shell/command-bar';
+import { CommandPaletteComponent } from './shell/command-palette';
+import { ModuleExplorerComponent } from './shell/module-explorer';
+import { ToastsComponent } from './shell/toasts';
+import { WorkbenchComponent } from './shell/workbench';
+
+/**
+ * Application shell — three regions under a command bar:
+ * Module Explorer (left) · Business Canvas (centre) · Personal Workbench (right).
+ */
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, CommandBarComponent, ModuleExplorerComponent, WorkbenchComponent, CommandPaletteComponent, AiPanelComponent, ToastsComponent],
+  template: `
+    <a class="skip-link" href="#canvas" (click)="$event.preventDefault(); focusCanvas()">Skip to content</a>
+    <div class="ambient" aria-hidden="true"></div>
+    <div class="shell" [class.nav-collapsed]="ui.navCollapsed()" [class.wb-docked]="ui.workbenchOpen() && !ui.workbenchOverlay()" [class.ai-docked]="ui.aiOpen()">
+      <inf-command-bar />
+      <inf-module-explorer />
+      @if (ui.mobileNavOpen()) { <div class="drawer-scrim" (click)="ui.mobileNavOpen.set(false)"></div> }
+      <main class="canvas" id="canvas" tabindex="-1">
+        <router-outlet />
+      </main>
+      <inf-workbench />
+      @if (ui.workbenchOpen() && ui.workbenchOverlay()) { <div class="drawer-scrim wb-scrim" (click)="ui.workbenchOpen.set(false)"></div> }
+    </div>
+    <inf-ai-panel />
+    <inf-command-palette />
+    <inf-toasts />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKey($event)' },
+})
+export class App {
+  protected ui = inject(UiStateService);
+  private wb = inject(WorkbenchService);
+  private router = inject(Router);
+
+  constructor() {
+    // Record page and workspace visits (records register themselves with their title).
+    this.router.events.pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd)).subscribe((e) => {
+      const seg = e.urlAfterRedirects.split('?')[0].split('/').filter(Boolean);
+      if (seg.length <= 3) { const d = destinationFor(seg); if (d) this.wb.visit(d); }
+      document.getElementById('canvas')?.scrollTo({ top: 0 });
+    });
+  }
+
+  focusCanvas() { document.getElementById('canvas')?.focus(); }
+
+  onKey(e: KeyboardEvent) {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    const typing = (e.target as HTMLElement)?.matches?.('input, textarea, select, [contenteditable="true"]');
+    if (mod && k === 'k') { e.preventDefault(); this.ui.paletteOpen.update((v) => !v); return; }
+    if (mod && k === 'j') { e.preventDefault(); this.ui.aiOpen.update((v) => !v); return; }
+    if (mod && k === 'b') { e.preventDefault(); this.ui.toggleNav(); return; }
+    if (mod && k === '.') { e.preventDefault(); this.ui.workbenchOpen.update((v) => !v); return; }
+    if (e.altKey && k === 'n') {
+      const seg = this.router.url.split('?')[0].split('/').filter(Boolean);
+      if (seg[0] === 'm' && seg[2] && findPage(seg[1], seg[2])) { e.preventDefault(); this.router.navigate(['/m', seg[1], seg[2], 'new']); }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (this.ui.mobileNavOpen()) this.ui.mobileNavOpen.set(false);
+      this.ui.closeOverlays();
+      return;
+    }
+    if (!typing && e.key === '/') { e.preventDefault(); this.ui.paletteOpen.set(true); }
+  }
+}

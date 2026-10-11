@@ -1,0 +1,76 @@
+<div class="nav-scroll nav-list" (scroll)="openId() && measure()">
+  @for (m of modules; track m.id) {
+    <button type="button" class="nav-item nav-module" [attr.data-module]="m.id"
+      [class.current]="activeModule() === m.id" [class.open]="openId() === m.id"
+      aria-haspopup="true" [attr.aria-expanded]="openId() === m.id" [attr.aria-controls]="openId() === m.id ? 'module-flyout' : null"
+      (click)="toggleModule(m)" [attr.title]="collapsed() ? m.name : null">
+      <inf-icon [name]="m.icon" />
+      <span class="nav-label">{{ m.name }}</span>
+      @if (!collapsed() && openId() === m.id) { <inf-icon class="nav-chev" name="chevron-right" [size]="14" /> }
+    </button>
+  }
+</div>
+
+<div class="nav-foot">
+  <button type="button" class="nav-item nav-collapse" (click)="ui.toggleNav()" [attr.aria-label]="collapsed() ? 'Expand navigation' : 'Collapse navigation'">
+    <inf-icon [name]="collapsed() ? 'chevron-right' : 'chevron-left'" />
+    <span class="nav-label">Collapse</span>
+  </button>
+</div>
+
+@if (openModule(); as m) {
+  <div class="flyout-scrim" (click)="close()"></div>
+  @if (bridge(); as br) { <div class="fly-bridge" aria-hidden="true" [style.top.px]="br.top" [style.height.px]="br.height"></div> }
+  <div class="flyout" id="module-flyout" role="menu" [attr.aria-label]="m.name" [style.width.px]="ui.isMobile() ? null : flyWidth()">
+    <header class="fly-head">
+      @if (ui.isMobile()) {
+        <button type="button" class="icon-btn" (click)="close(true)" aria-label="Back to modules"><inf-icon name="chevron-left" [size]="16" /></button>
+      }
+      <span class="fly-icon"><inf-icon [name]="m.icon" [size]="18" /></span>
+      <div class="fly-title"><strong>{{ m.name }}</strong></div>
+      <button type="button" class="icon-btn fly-toggle" (click)="toggleAll()" [attr.aria-label]="allOpen() ? 'Collapse all menus' : 'Expand all menus'"
+        [title]="allOpen() ? 'Collapse all' : 'Expand all'" [attr.aria-pressed]="allOpen()">
+        <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
+      </button>
+    </header>
+
+    <div class="fly-body">
+      @if (m.workspace) {
+        <a class="fly-item fly-ws" role="menuitem" [routerLink]="['/m', m.id]"
+          [class.active]="activeModule() === m.id && !activePage()" [attr.aria-current]="activeModule() === m.id && !activePage() ? 'page' : null">
+          <inf-icon name="layers" [size]="15" />
+          <span class="fly-label">{{ m.workspace.name }}</span>
+          <span class="fly-tag">Insight</span>
+        </a>
+      }
+      @for (g of menus(); track g.name) {
+        @let open = openMenus().has(g.name);
+        <div class="fly-menu" [class.open]="open">
+          <button type="button" class="fly-item fly-menu-head" role="menuitem" [attr.data-menu]="g.name"
+            [attr.aria-expanded]="open" (click)="toggleMenu(g.name)">
+            <inf-icon class="fly-chev" name="chevron-right" [size]="14" />
+            <span class="fly-label">{{ g.name }}</span>
+          </button>
+          @if (open) {
+            <div class="fly-sub" role="group" [attr.aria-label]="g.name">
+              @for (p of g.pages; track p.id) {
+                @let fav = isFav(m.id, p.id);
+                <div class="fly-row">
+                  <a class="fly-item fly-page" role="menuitem" [attr.data-parent-menu]="g.name" [routerLink]="['/m', m.id, p.id]"
+                    [class.active]="activeModule() === m.id && activePage() === p.id" [attr.aria-current]="activeModule() === m.id && activePage() === p.id ? 'page' : null">
+                    <inf-icon class="fly-page-icon" [name]="pageIcon(p)" [size]="15" />
+                    <span class="fly-label">{{ p.name }}</span>
+                  </a>
+                  <button type="button" class="fly-star" [class.on]="fav" (click)="toggleFav(m.id, p.id)" [attr.aria-pressed]="fav"
+                    [attr.aria-label]="(fav ? 'Remove ' : 'Add ') + p.name + (fav ? ' from favorites' : ' to favorites')" [title]="fav ? 'Remove from favorites' : 'Add to favorites'">
+                    <inf-icon [name]="fav ? 'star-filled' : 'star'" [size]="14" />
+                  </button>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}

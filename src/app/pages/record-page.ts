@@ -1,0 +1,184 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
+import { BreadcrumbService } from '../core/breadcrumb.service';
+import { DataService } from '../core/data.service';
+import { fmtCell } from '../core/format';
+import { ColumnDef, Row } from '../core/models';
+import { MODULE_MAP } from '../core/registry';
+import { ToastService } from '../core/toast.service';
+import { WorkbenchService, destinationFor } from '../core/workbench.service';
+import { IconComponent } from '../shared/icon';
+import { Crumb, PageHeaderComponent } from '../shared/page-header';
+import { StatusPillComponent } from '../shared/status-pill';
+
+interface Section { name: string; cols: ColumnDef[]; }
+
+/** Record form: header, collapsible sections, validation, keyboard save. */
+@Component({
+  selector: 'inf-record-page',
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, PageHeaderComponent, StatusPillComponent],
+  templateUrl: './record-page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(keydown)': 'onKey($event)' },
+})
+export class RecordPage {
+  readonly moduleId = input.required<string>();
+  readonly pageId = input.required<string>();
+  readonly recordId = input.required<string>();
+
+  private data = inject(DataService);
+  private router = inject(Router);
+  private toast = inject(ToastService);
+  private titleSvc = inject(Title);
+  private trail = inject(BreadcrumbService);
+  private wb = inject(WorkbenchService);
+
+  protected mod = computed(() => MODULE_MAP.get(this.moduleId()));
+  protected page = computed(() => this.mod()?.pages.find((p) => p.id === this.pageId()));
+  protected isNew = computed(() => this.recordId() === 'new');
+  protected record = signal<Row | null>(null);
+  protected loading = signal(true);
+  protected missing = signal(false);
+  protected saving = signal(false);
+  protected submitted = signal(false);
+  protected confirmLeave = signal(false);
+  protected savedAt = signal<string>('');
+  protected collapsed = signal<Set<string>>(new Set());
+  protected form = new FormGroup<Record<string, FormControl>>({});
+  protected dirty = signal(false);
+  protected fmt = fmtCell;
+
+  protected sections = computed<Section[]>(() => {
+    const p = this.page();
+    if (!p) return [];
+    const map = new Map<string, ColumnDef[]>();
+    for (const c of p.columns) {
+      const s = c.section ?? 'General';
+      if (!map.has(s)) map.set(s, []);
+      map.get(s)!.push(c);
+    }
+    const general = map.get('General') ?? [];
+    map.delete('General');
+    return [{ name: 'General', cols: general }, ...[...map.entries()].map(([name, cols]) => ({ name, cols }))];
+  });
+
+  protected statusKey = computed(() => this.page()?.columns.find((c) => c.type === 'status' && c.key === 'status')?.key);
+  protected idKey = computed(() => this.page()?.columns[0].key ?? 'id');
+  protected heading = computed(() => {
+    const r = this.record(); const p = this.page();
+    if (!p) return '';
+    if (this.isNew()) return `New ${p.noun}`;
+    return String(r?.[p.titleKey] || r?.[this.idKey()] || '');
+  });
+  protected crumbs = computed<Crumb[]>(() => {
+    const m = this.mod(); const p = this.page();
+    if (!m || !p) return [];
+    return [
+      { label: 'Home', route: ['/'] },
+      { label: m.name, route: m.workspace ? ['/m', m.id] : undefined },
+      { label: p.name, route: ['/m', m.id, p.id] },
+      { label: this.isNew() ? 'New' : String(this.record()?.[this.idKey()] ?? this.recordId()) },
+    ];
+  });
+  protected dest = computed(() => this.isNew() ? null : destinationFor(['m', this.moduleId(), this.pageId(), this.recordId()], String(this.record()?.[this.page()?.titleKey ?? ''] ?? '')));
+
+  constructor() {
+    effect(() => {
+      const m = this.moduleId(); const p = this.pageId(); const id = this.recordId();
+      if (!this.page()) { this.loading.set(false); this.missing.set(true); return; }
+      this.loading.set(true); this.missing.set(false); this.submitted.set(false); this.confirmLeave.set(false); this.savedAt.set('');
+      const load = id === 'new' ? Promise.resolve(this.data.blank(m, p)) : this.data.loadRecord(m, p, id);
+      load.then((row) => {
+        if (this.recordId() !== id) return;
+        if (!row) { this.missing.set(true); this.loading.set(false); this.trail.set([{ label: 'Home', route: ['/'] }, { label: 'Record not found' }]); return; }
+        this.bind(row);
+        this.loading.set(false);
+        this.titleSvc.setTitle(`${this.heading()} | SIS Infinity`);
+        const d = this.dest();
+        if (d) this.wb.visit(d);
+      });
+    });
+  }
+
+  private bind(row: Row) {
+    this.record.set(row);
+    const controls: Record<string, FormControl> = {};
+    for (const c of this.page()!.columns) {
+      const v = [];
+      if (c.required) v.push(Validators.required);
+      if (c.type === 'money' || c.type === 'number') v.push(Validators.min(0));
+      if (c.type === 'percent') { v.push(Validators.min(0), Validators.max(100)); }
+      controls[c.key] = new FormControl({ value: row[c.key] ?? '', disabled: !!c.readonly || c.type === 'id' }, v);
+    }
+    this.form = new FormGroup(controls);
+    this.dirty.set(false);
+    this.form.valueChanges.subscribe(() => this.dirty.set(this.form.dirty));
+  }
+
+  isOpen(s: string) { return !this.collapsed().has(s); }
+  toggle(s: string) { const n = new Set(this.collapsed()); n.has(s) ? n.delete(s) : n.add(s); this.collapsed.set(n); }
+  summary(s: Section) {
+    return s.cols.slice(0, 3).map((c) => fmtCell(this.form.getRawValue()[c.key], c.type)).filter(Boolean).join(', ');
+  }
+  inputType(c: ColumnDef) { return c.type === 'date' ? 'date' : c.type === 'money' || c.type === 'number' || c.type === 'percent' ? 'number' : 'text'; }
+  invalid(c: ColumnDef) { const ctl = this.form.controls[c.key]; return !!ctl && ctl.invalid && (ctl.touched || this.submitted()); }
+  errorText(c: ColumnDef) {
+    const e = this.form.controls[c.key]?.errors ?? {};
+    if (e['required']) return `${c.label} is required.`;
+    if (e['min']) return `${c.label} can't be negative.`;
+    if (e['max']) return `${c.label} can't exceed 100.`;
+    return '';
+  }
+
+  save(close = false) {
+    this.submitted.set(true);
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      // Expand any section containing an error and focus the first invalid field.
+      const bad = this.sections().filter((s) => s.cols.some((c) => this.form.controls[c.key]?.invalid)).map((s) => s.name);
+      this.collapsed.update((set) => { const n = new Set(set); bad.forEach((b) => n.delete(b)); return n; });
+      setTimeout(() => document.querySelector<HTMLElement>('.field.invalid input, .field.invalid select')?.focus());
+      this.toast.show('Fix the highlighted fields before saving.', 'danger');
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const row: Row = { ...this.record()!, ...raw };
+    for (const c of this.page()!.columns) if (['money', 'number', 'percent'].includes(c.type)) row[c.key] = Number(row[c.key]) || 0;
+    row._id = String(row[this.idKey()]);
+    this.saving.set(true);
+    this.data.save(this.moduleId(), this.pageId(), row).then((saved) => {
+      this.saving.set(false);
+      const wasNew = this.isNew();
+      this.toast.show(`${wasNew ? 'Created' : 'Saved'} ${this.page()!.noun} ${saved[this.idKey()]}.`);
+      this.form.markAsPristine(); this.dirty.set(false); this.confirmLeave.set(false);
+      this.savedAt.set(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
+      if (close) this.router.navigate(['/m', this.moduleId(), this.pageId()]);
+      else if (wasNew) this.router.navigate(['/m', this.moduleId(), this.pageId(), saved._id], { replaceUrl: true });
+      else this.record.set(saved);
+    });
+  }
+
+  remove() {
+    const r = this.record();
+    if (!r) return;
+    this.data.remove(this.moduleId(), this.pageId(), [r._id]).then(() => {
+      this.toast.show(`Deleted ${this.page()!.noun} ${r[this.idKey()]}.`, 'success', {
+        label: 'Undo', run: () => this.data.save(this.moduleId(), this.pageId(), r).then(() => this.router.navigate(['/m', this.moduleId(), this.pageId(), r._id])),
+      });
+      this.router.navigate(['/m', this.moduleId(), this.pageId()]);
+    });
+  }
+
+  close() {
+    if (this.dirty()) { this.confirmLeave.set(true); return; }
+    this.router.navigate(['/m', this.moduleId(), this.pageId()]);
+  }
+  discard() { this.dirty.set(false); this.confirmLeave.set(false); this.router.navigate(['/m', this.moduleId(), this.pageId()]); }
+
+  onKey(e: KeyboardEvent) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); this.save(); }
+    else if (e.key === 'Escape' && !(e.target as HTMLElement).matches('select')) { this.close(); }
+  }
+}

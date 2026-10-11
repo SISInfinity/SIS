@@ -1,0 +1,98 @@
+<div class="topbar-start">
+  <button type="button" class="icon-btn" (click)="ui.toggleNav()" [attr.aria-label]="ui.isMobile() ? 'Open navigation' : (ui.navCollapsed() ? 'Expand navigation' : 'Collapse navigation')"
+    [attr.aria-expanded]="ui.isMobile() ? ui.mobileNavOpen() : !ui.navCollapsed()" title="Toggle navigation (Ctrl+B)">
+    <inf-icon [name]="ui.isMobile() ? 'menu' : 'panel-left'" />
+  </button>
+  <a class="brand" href="#/" aria-label="SIS Infinity home">
+    <inf-logo [size]="34" />
+    <span class="brand-name"><span class="brand-sis">SIS</span> Infinity</span>
+  </a>
+</div>
+
+<nav class="topbar-crumbs" aria-label="Breadcrumb">
+  <ol>
+    @for (c of trail.crumbs(); track $index; let last = $last; let first = $first) {
+      <li [class.crumb-mid]="!first && !last" [class.crumb-last]="last">
+        @if (c.route && !last) {
+          <a [routerLink]="c.route" [attr.title]="c.label">@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></a>
+        } @else {
+          <span class="crumb-current" [attr.aria-current]="last ? 'page' : null" [attr.title]="c.label">@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></span>
+        }
+        @if (!last) { <inf-icon class="crumb-sep" name="chevron-right" [size]="13" /> }
+      </li>
+    }
+  </ol>
+</nav>
+
+<div class="topbar-end">
+  <button type="button" class="find-btn" (click)="ui.paletteOpen.set(true)" aria-label="Search or run a command" aria-haspopup="dialog" title="Search or run a command">
+    <inf-icon name="search" [size]="15" />
+    <span class="find-label">Search or run a command</span>
+    <kbd>{{ mac ? '⌘' : 'Ctrl' }} K</kbd>
+  </button>
+
+  <button type="button" class="ai-btn" [class.on]="ui.aiOpen()" (click)="ui.aiOpen.set(!ui.aiOpen())" aria-label="Infinity AI assistant" [attr.aria-expanded]="ui.aiOpen()" title="Infinity AI (Ctrl+J)">
+    <inf-icon name="sparkle" [size]="16" />
+    <span class="ai-label">Ask AI</span>
+  </button>
+
+  <div class="menu-anchor">
+    <button type="button" class="icon-btn" (click)="toggleNotifications()" [attr.aria-expanded]="ui.notificationsOpen()" aria-haspopup="true"
+      [attr.aria-label]="'Notifications, ' + notes.unread() + ' unread'">
+      <inf-icon name="bell" />
+      @if (notes.unread()) { <span class="badge" aria-hidden="true">{{ notes.unread() }}</span> }
+    </button>
+    @if (ui.notificationsOpen()) {
+      <div class="popover glass notif-pop" role="dialog" aria-label="Notifications" (keydown.escape)="ui.notificationsOpen.set(false)">
+        <div class="popover-head">
+          <strong>Notifications</strong>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="notes.markAllRead()" [disabled]="!notes.unread()">Mark all as read</button>
+        </div>
+        <ul class="notif-list">
+          @for (n of notes.items(); track n.id) {
+            <li>
+              <button type="button" class="notif" [class.unread]="!n.read" (click)="openNotification(n.id, n.route, n.query)">
+                <i class="dot tone-{{ n.tone }}" aria-hidden="true"></i>
+                <span class="notif-body"><strong>{{ n.title }}</strong><span>{{ n.detail }}</span></span>
+                <time>{{ n.time }}</time>
+              </button>
+            </li>
+          }
+        </ul>
+      </div>
+      <div class="menu-scrim" (click)="ui.notificationsOpen.set(false)"></div>
+    }
+  </div>
+
+  <button type="button" class="icon-btn theme-btn" (click)="ui.toggleTheme()" [attr.aria-label]="ui.theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'" title="Toggle theme">
+    <inf-icon [name]="ui.theme() === 'dark' ? 'sun' : 'moon'" />
+  </button>
+
+  <button type="button" class="icon-btn wb-toggle" (click)="ui.workbenchOpen.set(!ui.workbenchOpen())" [attr.aria-expanded]="ui.workbenchOpen()" aria-label="Toggle personal workbench" title="Personal workbench">
+    <inf-icon name="panel-right" />
+  </button>
+
+  <div class="menu-anchor">
+    <button type="button" class="avatar-btn" (click)="toggleProfile()" [attr.aria-expanded]="ui.profileOpen()" aria-haspopup="menu" aria-label="Account menu">
+      <span class="avatar">{{ session.user().initials }}</span>
+    </button>
+    @if (ui.profileOpen()) {
+      <div class="popover glass profile-pop" role="menu" (keydown.escape)="ui.profileOpen.set(false)">
+        <div class="profile-head">
+          <span class="avatar avatar-lg">{{ session.user().initials }}</span>
+          <div><strong>{{ session.user().name }}</strong><span class="muted">{{ session.user().role }}</span></div>
+        </div>
+        <div class="profile-entity">
+          <inf-icon name="building" [size]="16" />
+          <div><span class="muted">Legal entity</span><strong>{{ session.user().legalEntity }}</strong></div>
+        </div>
+        <button type="button" role="menuitem" class="menu-item" (click)="profileAction('Profile settings')"><inf-icon name="user" [size]="16" /> Profile settings</button>
+        <button type="button" role="menuitem" class="menu-item" (click)="ui.toggleTheme(); ui.profileOpen.set(false)"><inf-icon [name]="ui.theme() === 'dark' ? 'sun' : 'moon'" [size]="16" /> {{ ui.theme() === 'dark' ? 'Light' : 'Dark' }} theme</button>
+        <button type="button" role="menuitem" class="menu-item" (click)="ui.paletteOpen.set(true); ui.profileOpen.set(false)"><inf-icon name="keyboard" [size]="16" /> Keyboard shortcuts</button>
+        <div class="menu-sep"></div>
+        <button type="button" role="menuitem" class="menu-item" (click)="profileAction('Sign out')"><inf-icon name="logout" [size]="16" /> Sign out</button>
+      </div>
+      <div class="menu-scrim" (click)="ui.profileOpen.set(false)"></div>
+    }
+  </div>
+</div>

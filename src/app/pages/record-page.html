@@ -1,0 +1,97 @@
+<div class="page page-record">
+  @if (missing()) {
+    <div class="empty empty-page">
+      <h1>Record not found</h1>
+      <p>It may have been deleted, or the address is incorrect.</p>
+      @if (page()) { <a class="btn btn-primary" [routerLink]="['/m', moduleId(), pageId()]">Back to {{ page()!.name }}</a> }
+      @else { <a class="btn btn-primary" routerLink="/">Go to Home</a> }
+    </div>
+  } @else if (page(); as p) {
+    <inf-page-header [crumbs]="crumbs()" [title]="loading() ? '' : heading()" [favorite]="dest()">
+      <ng-container titleExtra>
+        @if (loading()) { <span class="sk sk-title" aria-hidden="true"></span> }
+        @else {
+          @if (!isNew()) { <span class="record-code">{{ record()?.[idKey()] }}</span> }
+          @if (statusKey() && !isNew()) { <inf-status [value]="form.getRawValue()[statusKey()!]" /> }
+          @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+        }
+      </ng-container>
+      @if (!isNew()) {
+        <button type="button" class="btn btn-danger-ghost" (click)="remove()" [disabled]="loading() || saving()"><inf-icon name="trash" [size]="15" /> Delete</button>
+      }
+      <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
+      <button type="button" class="btn btn-secondary" (click)="save(true)" [disabled]="loading() || saving()">Save and close</button>
+      <button type="button" class="btn btn-primary" (click)="save()" [disabled]="loading() || saving()" title="Save (Ctrl+S)">
+        <inf-icon name="save" [size]="15" /> {{ saving() ? 'Saving…' : 'Save' }}
+      </button>
+    </inf-page-header>
+
+    @if (confirmLeave()) {
+      <div class="banner tone-warning" role="alert">
+        <inf-icon name="alert" [size]="16" />
+        <span>This {{ p.noun }} has unsaved changes.</span>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="discard()">Discard changes</button>
+        <button type="button" class="btn btn-primary btn-sm" (click)="save(true)">Save and close</button>
+      </div>
+    }
+
+    <div class="record-layout">
+      <form class="record-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+        @for (s of sections(); track s.name) {
+          <section class="card form-section" [class.closed]="!isOpen(s.name)">
+            <button type="button" class="fs-head" (click)="toggle(s.name)" [attr.aria-expanded]="isOpen(s.name)" [attr.aria-controls]="'sec-' + s.name">
+              <inf-icon [name]="isOpen(s.name) ? 'chevron-down' : 'chevron-right'" [size]="15" />
+              <h2>{{ s.name }}</h2>
+              @if (!isOpen(s.name) && !loading()) { <span class="section-summary">{{ summary(s) }}</span> }
+            </button>
+            @if (isOpen(s.name)) {
+              <div class="form-grid" [id]="'sec-' + s.name">
+                @for (c of s.cols; track c.key) {
+                  <div class="field" [class.invalid]="invalid(c)" [class.wide]="(c.width ?? 0) >= 220">
+                    <label [for]="'f-' + c.key">{{ c.label }}@if (c.required) {<span class="req" aria-hidden="true">*</span>}</label>
+                    @if (loading()) {
+                      <span class="sk sk-input" aria-hidden="true"></span>
+                    } @else if (c.type === 'status' || c.options) {
+                      <select [id]="'f-' + c.key" [formControlName]="c.key" [attr.aria-invalid]="invalid(c)">
+                        @for (o of c.options ?? []; track o) { <option [value]="o">{{ o }}</option> }
+                      </select>
+                    } @else if (c.type === 'bool') {
+                      <input type="checkbox" [id]="'f-' + c.key" [formControlName]="c.key" />
+                    } @else {
+                      <input [id]="'f-' + c.key" [type]="inputType(c)" [formControlName]="c.key" [class.num]="inputType(c) === 'number'"
+                        [attr.step]="c.type === 'money' ? '0.01' : c.type === 'percent' ? '0.1' : null" [attr.aria-invalid]="invalid(c)"
+                        [attr.aria-describedby]="invalid(c) ? 'e-' + c.key : null" autocomplete="off" />
+                    }
+                    @if (invalid(c)) { <span class="field-error" [id]="'e-' + c.key">{{ errorText(c) }}</span> }
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+        <button type="submit" hidden>Save</button>
+      </form>
+
+      <aside class="record-side">
+        <section class="card">
+          <header class="card-head"><h2>Record</h2></header>
+          <dl class="facts">
+            <div><dt>Module</dt><dd>{{ mod()!.name }}</dd></div>
+            <div><dt>List</dt><dd><a [routerLink]="['/m', moduleId(), pageId()]">{{ p.name }}</a></dd></div>
+            <div><dt>Number</dt><dd>{{ loading() ? '' : record()?.[idKey()] }}</dd></div>
+            <div><dt>Legal entity</dt><dd>AE01</dd></div>
+            @if (savedAt()) { <div><dt>Last saved</dt><dd>Today at {{ savedAt() }}</dd></div> }
+          </dl>
+        </section>
+        <section class="card shortcuts">
+          <header class="card-head"><h2>Shortcuts</h2></header>
+          <ul>
+            <li><kbd>Ctrl</kbd><kbd>S</kbd><span>Save</span></li>
+            <li><kbd>Esc</kbd><span>Close</span></li>
+            <li><kbd>Tab</kbd><span>Next field</span></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  }
+</div>

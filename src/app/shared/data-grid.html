@@ -1,0 +1,155 @@
+<div class="grid-toolbar">
+  <label class="field-search">
+    <inf-icon name="filter" [size]="15" />
+    <input type="search" [value]="query()" (input)="query.set($any($event.target).value)"
+      [placeholder]="'Filter ' + noun() + 's'" aria-label="Filter records" />
+  </label>
+
+  @if (statusCounts().length) {
+    <div class="seg" role="radiogroup" aria-label="Status filter">
+      <button type="button" role="radio" [attr.aria-checked]="!statusFilter()" [class.on]="!statusFilter()" (click)="statusFilter.set('')">
+        All <span class="seg-count">{{ rows().length }}</span>
+      </button>
+      @for (s of statusCounts(); track s.label) {
+        <button type="button" role="radio" [attr.aria-checked]="statusFilter() === s.label" [class.on]="statusFilter() === s.label" (click)="statusFilter.set(statusFilter() === s.label ? '' : s.label)">
+          {{ s.label }} <span class="seg-count">{{ s.count }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <div class="grid-toolbar-end">
+    @if (selected().size) {
+      <span class="sel-count">{{ selected().size }} selected</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearSelection()">Clear</button>
+    }
+    <ng-content select="[gridActions]" />
+    <div class="menu-anchor">
+      <button type="button" class="icon-btn" title="Choose columns" aria-label="Choose columns" [attr.aria-expanded]="columnsMenu()" (click)="columnsMenu.set(!columnsMenu())">
+        <inf-icon name="columns" [size]="16" />
+      </button>
+      @if (columnsMenu()) {
+        <div class="menu glass" role="menu" (keydown.escape)="columnsMenu.set(false)">
+          <div class="menu-title">Columns</div>
+          @for (c of columns(); track c.key) {
+            <label class="menu-check">
+              <input type="checkbox" [checked]="!hidden().has(c.key)" (change)="toggleColumn(c)" /> {{ c.label }}
+            </label>
+          }
+        </div>
+        <div class="menu-scrim" (click)="columnsMenu.set(false)"></div>
+      }
+    </div>
+    <button type="button" class="icon-btn" [title]="density() === 'compact' ? 'Comfortable rows' : 'Compact rows'" aria-label="Toggle row density"
+      (click)="density.set(density() === 'compact' ? 'comfortable' : 'compact')">
+      <inf-icon name="density" [size]="16" />
+    </button>
+    <button type="button" class="icon-btn" title="Export to CSV" aria-label="Export to CSV" (click)="exportCsv()" [disabled]="loading()">
+      <inf-icon name="download" [size]="16" />
+    </button>
+  </div>
+</div>
+
+<div class="grid-scroll" #body [class.dense]="density() === 'compact'">
+  <table class="grid" role="grid" tabindex="0" [attr.aria-rowcount]="filtered().length + 1" [attr.aria-busy]="loading()"
+    (keydown)="onKey($event)" [attr.aria-label]="noun() + ' list'">
+    <colgroup>
+      <col style="width: 44px" />
+      @for (c of visibleCols(); track c.key) { <col [style.width.px]="width(c)" /> }
+      <col />
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="col-check">
+          <input type="checkbox" aria-label="Select all on this page" [checked]="allOnPageSelected()" [indeterminate]="someSelected()" (change)="toggleAll()" [disabled]="loading()" />
+        </th>
+        @for (c of visibleCols(); track c.key) {
+          <th [class.num]="numeric(c.type)" [attr.aria-sort]="ariaSort(c)">
+            <button type="button" class="th-btn" (click)="sortBy(c)">
+              <span>{{ c.label }}</span>
+              @if (sortKey() === c.key) { <inf-icon [name]="sortDir() === 1 ? 'arrow-up' : 'arrow-down'" [size]="12" /> }
+            </button>
+            <span class="col-resize" role="separator" tabindex="0" aria-orientation="vertical" [attr.aria-label]="'Resize ' + c.label"
+              (pointerdown)="startResize($event, c)" (keydown)="resizeKey($event, c)"></span>
+          </th>
+        }
+        <th aria-hidden="true"></th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (loading()) {
+        @for (i of skeletonRows; track i) {
+          <tr class="skeleton-row" aria-hidden="true">
+            <td class="col-check"><span class="sk sk-box"></span></td>
+            @for (c of visibleCols(); track c.key) { <td><span class="sk" [style.width.%]="40 + ((i * 7 + $index * 13) % 50)"></span></td> }
+            <td></td>
+          </tr>
+        }
+      } @else {
+        @for (r of pageRows(); track r._id; let i = $index) {
+          <tr [attr.data-row]="i" [class.active]="i === active()" [class.selected]="selected().has(r._id)" [attr.aria-selected]="selected().has(r._id)"
+            (click)="active.set(i)" (dblclick)="open.emit(r)">
+            <td class="col-check">
+              <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event)" />
+            </td>
+            @for (c of visibleCols(); track c.key; let first = $first) {
+              <td [class.num]="numeric(c.type)" [class.neg]="c.type === 'money' && $any(r[c.key]) < 0">
+                @if (first) {
+                  <button type="button" class="cell-link" tabindex="-1" (click)="open.emit(r)">{{ r[c.key] }}</button>
+                } @else if (c.type === 'status') {
+                  <inf-status [value]="r[c.key]" />
+                } @else {
+                  {{ fmt(r[c.key], c.type) }}
+                }
+              </td>
+            }
+            <td></td>
+          </tr>
+        } @empty {
+          <tr class="empty-row">
+            <td [attr.colspan]="visibleCols().length + 2">
+              <div class="empty">
+                <inf-icon name="search" [size]="22" />
+                @if (query() || statusFilter()) {
+                  <p><strong>No {{ noun() }}s match these filters.</strong></p>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="query.set(''); statusFilter.set('')">Clear filters</button>
+                } @else {
+                  <p><strong>No {{ noun() }}s yet.</strong> Create the first one to get started.</p>
+                }
+              </div>
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+    @if (!loading() && hasTotals() && filtered().length) {
+      <tfoot>
+        <tr>
+          <td class="col-check"></td>
+          @for (c of visibleCols(); track c.key; let first = $first) {
+            <td [class.num]="numeric(c.type)">
+              @if (first) { <span class="total-label">Total</span> }
+              @else if (totals()[c.key] !== undefined) { {{ fmt(totals()[c.key], 'money') }} }
+            </td>
+          }
+          <td></td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+
+<div class="grid-footer">
+  <span class="muted">{{ rangeLabel() }}</span>
+  <span class="kbd-hint muted"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Space</kbd> Select</span><span><kbd>Enter</kbd> Open</span></span>
+  <div class="pager">
+    <label class="muted">Rows
+      <select [value]="pageSize()" (change)="pageSize.set(+$any($event.target).value); setPage(0)" aria-label="Rows per page">
+        <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+      </select>
+    </label>
+    <button type="button" class="icon-btn" aria-label="Previous page" [disabled]="page() === 0" (click)="setPage(page() - 1)"><inf-icon name="chevron-left" [size]="16" /></button>
+    <span class="page-num">{{ page() + 1 }} / {{ pageCount() }}</span>
+    <button type="button" class="icon-btn" aria-label="Next page" [disabled]="page() >= pageCount() - 1" (click)="setPage(page() + 1)"><inf-icon name="chevron-right" [size]="16" /></button>
+  </div>
+</div>
