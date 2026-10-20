@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
-import { BreadcrumbService } from '../core/breadcrumb.service';
+import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { Row } from '../core/models';
@@ -59,8 +59,8 @@ export class ListPage {
   protected page = computed(() => this.mod()?.pages.find((p) => p.id === this.pageId()));
   protected dest = computed(() => destinationFor(['m', this.moduleId(), this.pageId()]));
   protected crumbs = computed<Crumb[]>(() => {
-    const m = this.mod()!;
-    return [{ label: 'Home', route: ['/'] }, { label: m.name, route: m.workspace ? ['/m', m.id] : undefined }, { label: this.page()?.name ?? '' }];
+    const m = this.mod();
+    return m ? pageTrail(m, this.page()) : [];
   });
   protected rows = signal<Row[]>([]);
   protected loading = signal(true);

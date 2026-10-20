@@ -7,7 +7,8 @@ import {
 } from '../../core/company.service';
 import { DataService } from '../../core/data.service';
 import { PermissionsService } from '../../core/permissions.service';
-import { TODAY } from '../../core/registry';
+import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
+import { pageTrail } from '../../core/breadcrumb.service';
 import { Row } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
@@ -111,8 +112,9 @@ export class CompanyPage {
   protected allOpen = computed(() => this.open().size === SECTIONS.length);
   protected dest = computed(() => destinationFor(['m', MOD, PAGE]));
   protected crumbs = computed(() => [
-    { label: 'Home', route: ['/'] }, { label: 'System administration', route: ['/m', MOD] }, { label: 'Company', route: ['/m', MOD, PAGE] },
-    ...(this.isNew() ? [{ label: 'New' }] : this.draft() ? [{ label: this.draft()!.id }] : []),
+    // Opened from the menu, the trail ends at Company; a chosen company or a new one adds a last step.
+    ...pageTrail(MODULE_MAP.get(MOD)!, findPage(MOD, PAGE), this.isNew() || !!this.recordId()),
+    ...(this.isNew() ? [{ label: 'New' }] : this.recordId() && this.draft() ? [{ label: this.draft()!.id }] : []),
   ]);
 
   /* ---------------- conditions ---------------- */

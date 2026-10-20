@@ -12,11 +12,13 @@
 <nav class="topbar-crumbs" aria-label="Breadcrumb">
   <ol>
     @for (c of trail.crumbs(); track $index; let last = $last; let first = $first) {
-      <li [class.crumb-mid]="!first && !last" [class.crumb-last]="last">
+      <li [class.crumb-mid]="!first && !last" [class.crumb-last]="last" [class.crumb-home]="first">
         @if (c.route && !last) {
-          <a [routerLink]="c.route" [attr.title]="c.label">@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></a>
+          <a [routerLink]="c.route" [attr.title]="c.label" >@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></a>
+        } @else if (last) {
+          <span class="crumb-current" aria-current="page" [attr.title]="c.label">@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></span>
         } @else {
-          <span class="crumb-current" [attr.aria-current]="last ? 'page' : null" [attr.title]="c.label">@if (first) {<inf-icon name="home" [size]="15" />}<span>{{ c.label }}</span></span>
+          <span class="crumb-text" [attr.title]="c.label"><span>{{ c.label }}</span></span>
         }
         @if (!last) { <inf-icon class="crumb-sep" name="chevron-right" [size]="13" /> }
       </li>
@@ -27,7 +29,7 @@
 <div class="topbar-end">
   <button type="button" class="find-btn" (click)="ui.paletteOpen.set(true)" aria-label="Search or run a command" aria-haspopup="dialog" title="Search or run a command">
     <inf-icon name="search" [size]="15" />
-    <span class="find-label">Search or run a command</span>
+    <span class="find-label">Search or command</span>
     <kbd>{{ mac ? '⌘' : 'Ctrl' }} K</kbd>
   </button>
 

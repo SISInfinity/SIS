@@ -363,19 +363,22 @@ input[type='checkbox'] { accent-color: var(--accent); width: 14px; height: 14px;
 .topbar-crumbs ol { display: flex; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; min-width: 0; }
 .topbar-crumbs li { display: flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; }
 .topbar-crumbs li.crumb-last { flex-shrink: 0; max-width: 46%; }
-.topbar-crumbs a, .crumb-current {
+.topbar-crumbs a, .crumb-current, .crumb-text {
   display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px;
   font-size: var(--fs-md); color: var(--text-2); white-space: nowrap;
 }
-.topbar-crumbs a span, .crumb-current span { overflow: hidden; text-overflow: ellipsis; }
+.topbar-crumbs a span, .crumb-current span, .crumb-text span { overflow: hidden; text-overflow: ellipsis; }
 .topbar-crumbs a:hover { background: var(--accent-soft); color: var(--text); text-decoration: none; }
 .topbar-crumbs a inf-icon, .crumb-current inf-icon { color: var(--text-3); }
 .crumb-current { color: var(--text); font-weight: 600; }
 .crumb-sep { color: var(--text-3); opacity: .7; flex: none; }
+.topbar-crumbs li.crumb-home { flex-shrink: 0; }
+/* A menu name isn't a page of its own, so it reads as plain text in the trail. */
+.crumb-text { color: var(--text-3); cursor: default; }
 
 /* ---------------- Search and commands: one control ---------------- */
 .find-btn {
-  display: inline-flex; align-items: center; gap: 9px; height: 34px; width: 300px; padding: 0 8px 0 12px; margin-right: 6px;
+  display: inline-flex; align-items: center; gap: 9px; height: 34px; width: 260px; padding: 0 8px 0 12px; margin-right: 6px;
   border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); text-align: left;
   transition: border-color var(--t-fast), color var(--t-fast), box-shadow var(--t), background var(--t-fast);
 }
@@ -383,12 +386,14 @@ input[type='checkbox'] { accent-color: var(--accent); width: 14px; height: 14px;
 .find-btn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-2); }
 .find-label { flex: 1; min-width: 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-@media (max-width: 1380px) { .find-btn { width: 220px; } }
+@media (max-width: 1500px) { .find-btn { width: 220px; } }
 @media (max-width: 1180px) {
   .find-btn { width: 34px; padding: 0; justify-content: center; }
   .find-label, .find-btn kbd { display: none; }
-  .topbar-crumbs li.crumb-mid { display: none; }
+  /* Keep the full trail; middle steps shorten with an ellipsis (full name on hover). */
+  .topbar-crumbs li.crumb-mid { flex-shrink: 1; }
 }
+@media (max-width: 900px) { .topbar-crumbs li.crumb-mid { display: none; } }
 @media (max-width: 640px) {
   .topbar-crumbs li:not(.crumb-last) { display: none; }
   .topbar-crumbs li.crumb-last { max-width: 100%; }

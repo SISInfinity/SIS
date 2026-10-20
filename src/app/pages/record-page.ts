@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
-import { BreadcrumbService } from '../core/breadcrumb.service';
+import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { fmtCell } from '../core/format';
@@ -79,9 +79,7 @@ export class RecordPage {
     const m = this.mod(); const p = this.page();
     if (!m || !p) return [];
     return [
-      { label: 'Home', route: ['/'] },
-      { label: m.name, route: m.workspace ? ['/m', m.id] : undefined },
-      { label: p.name, route: ['/m', m.id, p.id] },
+      ...pageTrail(m, p, true),
       { label: this.isNew() ? 'New' : String(this.record()?.[this.idKey()] ?? this.recordId()) },
     ];
   });

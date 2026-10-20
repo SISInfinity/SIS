@@ -30,7 +30,7 @@ export class WorkspacePage {
   protected mod = computed(() => MODULE_MAP.get(this.moduleId())!);
   protected ws = computed(() => this.mod().workspace!);
   protected dest = computed(() => destinationFor(['m', this.moduleId()]));
-  protected crumbs = computed(() => [{ label: 'Home', route: ['/'] }, { label: this.mod().name }]);
+  protected crumbs = computed(() => [{ label: 'Home', route: ['/'] }, { label: this.mod().name, route: ['/m', this.mod().id] }, { label: this.ws().name }]);
 
   protected kpis = computed(() => {
     this.data.version();
