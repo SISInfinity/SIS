@@ -114,9 +114,10 @@ Product management (a page can also name a sub-menu in `subgroup`, shown as a th
 | Manufacturing | BOM mapping, Finish Goods, Raw materials, Operations, Product vs Operations |
 | Reports | Products report |
 | Categories | Category, Category hierarchies |
-| Setup | Product management configuration, Product relationship types, Product lifecycle state |
+| Setup | Product management configuration, Authorization process, Product relationship types, Product lifecycle state |
 | Setup > Dimension | Product dimension, Storage dimension, Tracking dimension |
 | Setup > Matrix type | Colors, Sizes, Type |
+| Setup > Unit of measurement | Unit, Unit Mapping |
 
 ## Keyboard
 

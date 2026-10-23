@@ -735,6 +735,17 @@ export const MODULES: ModuleDef[] = [
         ],
       },
       {
+        id: 'authorization-process', name: 'Authorization process', noun: 'approval step', group: 'Setup', icon: 'shield', count: 8, titleKey: 'name',
+        columns: [
+          id('AUTH-', 'Step', { gen: { k: 'seq', prefix: 'AUTH-', start: 1, pad: 3 } }),
+          cyc('name', 'Process', ['New product approval', 'New product approval', 'Product release', 'Product release', 'Price change', 'BOM approval', 'Lifecycle change', 'Product deactivation'], { width: 200, required: true }),
+          cyc('step', 'Step', ['1', '2', '1', '2', '1', '1', '1', '1'], { width: 70 }),
+          cyc('approver', 'Approver', ['Product manager', 'Finance controller', 'Product manager', 'Supply chain manager', 'Commercial manager', 'Production manager', 'Product manager', 'Finance controller'], { width: 180 }),
+          cyc('rule', 'Applies when', ['Always', 'Cost over AED 5,000', 'Always', 'Stocked products', 'Change over 10%', 'Always', 'Moving to Phase-out', 'Always'], { width: 170 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
         id: 'relationship-types', name: 'Product relationship types', noun: 'relationship type', group: 'Setup', icon: 'endpoint', count: 6, titleKey: 'name',
         columns: [
           id('REL-', 'Type', { gen: { k: 'seq', prefix: 'REL-', start: 1, pad: 3 } }),
@@ -810,6 +821,30 @@ export const MODULES: ModuleDef[] = [
           cyc('name', 'Name', ['Short sleeve', 'Long sleeve', 'Slim fit', 'Regular fit', 'Reflective', 'Insulated'], { width: 160, required: true }),
           cyc('description', 'Description', ['Shirt with short sleeves', 'Shirt with long sleeves', 'Close-fitting cut', 'Standard cut', 'With reflective strips', 'Lined for cold conditions'], { width: 220 }),
           cyc('group', 'Type group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
+      /* ---------------- Setup > Unit of measurement ---------------- */
+      {
+        id: 'units', name: 'Unit', noun: 'unit', group: 'Setup', subgroup: 'Unit of measurement', icon: 'ruler', count: 12, titleKey: 'name',
+        columns: [
+          id('UOM-', 'Unit', { gen: { k: 'seq', prefix: 'UOM-', start: 1, pad: 3 } }),
+          cyc('symbol', 'Symbol', ['ea', 'pcs', 'box', 'ctn', 'kg', 'g', 'm', 'cm', 'l', 'ml', 'pr', 'set'], { width: 90, required: true }),
+          cyc('name', 'Name', ['Each', 'Pieces', 'Box', 'Carton', 'Kilogram', 'Gram', 'Meter', 'Centimeter', 'Liter', 'Milliliter', 'Pair', 'Set'], { width: 150, required: true }),
+          cyc('unitClass', 'Unit class', ['Quantity', 'Quantity', 'Quantity', 'Quantity', 'Mass', 'Mass', 'Length', 'Length', 'Volume', 'Volume', 'Quantity', 'Quantity'], { width: 130 }),
+          cyc('decimals', 'Decimals', ['0', '0', '0', '0', '3', '0', '2', '0', '3', '0', '0', '0'], { width: 90 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'unit-mapping', name: 'Unit Mapping', noun: 'unit mapping', group: 'Setup', subgroup: 'Unit of measurement', icon: 'mapping', count: 10, titleKey: 'from',
+        columns: [
+          id('UMAP-', 'Mapping', { gen: { k: 'seq', prefix: 'UMAP-', start: 1, pad: 3 } }),
+          cyc('from', 'From unit', ['box', 'ctn', 'ctn', 'kg', 'm', 'l', 'pr', 'set', 'box', 'pcs'], { width: 110, required: true }),
+          cyc('factor', 'Factor', ['12', '24', '4', '1000', '100', '1000', '2', '6', '10', '1'], { width: 90, required: true }),
+          cyc('to', 'To unit', ['pcs', 'pcs', 'box', 'g', 'cm', 'ml', 'pcs', 'pcs', 'ea', 'ea'], { width: 110, required: true }),
+          cyc('scope', 'Applies to', ['All products', 'All products', 'Safety gloves', 'All products', 'All products', 'All products', 'Safety boots', 'Tool kits', 'Fasteners', 'All products'], { width: 160 }),
           status(['Active', 'Inactive'], [1, 0]),
         ],
       },
