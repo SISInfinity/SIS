@@ -207,6 +207,9 @@ input[type='checkbox'] { accent-color: var(--accent); width: 14px; height: 14px;
 .fly-menu.open .fly-chev { transform: rotate(90deg); color: var(--accent); }
 .fly-count { font-size: 10.5px; color: var(--text-3); font-variant-numeric: tabular-nums; background: var(--surface-3); padding: 0 6px; border-radius: 8px; line-height: 17px; }
 .fly-sub { margin: 2px 0 6px 17px; padding-left: 10px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; animation: expand var(--t) var(--ease-out); }
+.fly-sub-head { min-height: 32px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-2); }
+.fly-submenu.open > .fly-sub-head { color: var(--text); }
+.fly-sub-nested { margin: 1px 0 4px 15px; }
 .fly-page { min-height: 32px; font-size: var(--fs-sm); gap: 9px; }
 .fly-page-icon { color: var(--text-3); flex: none; }
 /* Long page names wrap to a second line instead of being cut off. */

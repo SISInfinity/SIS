@@ -1,9 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { ModuleDef, PageDef } from '../core/models';
-import { MODULES, MODULE_MAP, menuGroups, pageIcon } from '../core/registry';
+import { MODULES, MODULE_MAP, menuGroups, menuItems, pageIcon, subMenuKey } from '../core/registry';
 import { PermissionsService } from '../core/permissions.service';
 import { ToastService } from '../core/toast.service';
 import { UiStateService } from '../core/ui-state.service';
@@ -19,7 +20,7 @@ interface MenuGroup { name: string; pages: PageDef[]; }
  */
 @Component({
   selector: 'inf-module-explorer',
-  imports: [IconComponent, RouterLink],
+  imports: [IconComponent, RouterLink, NgTemplateOutlet],
   templateUrl: './module-explorer.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -58,7 +59,10 @@ export class ModuleExplorerComponent {
   protected collapsed = computed(() => this.ui.navCollapsed() && !this.ui.isMobile());
   protected openModule = computed<ModuleDef | undefined>(() => MODULE_MAP.get(this.openId() ?? ''));
 
-  protected allOpen = computed(() => this.menus().length > 0 && this.menus().every((g) => this.openMenus().has(g.name)));
+  /** Every menu and sub-menu key, for Expand all. */
+  private allKeys = computed(() => this.menus().flatMap((g) => [g.name, ...menuItems(g.name, g.pages).flatMap((it) => (it.kind === 'sub' ? [it.key] : []))]));
+  protected allOpen = computed(() => this.allKeys().length > 0 && this.allKeys().every((k) => this.openMenus().has(k)));
+  protected menuItems = menuItems;
 
   protected menus = computed<MenuGroup[]>(() => {
     const m = this.openModule();
@@ -80,14 +84,14 @@ export class ModuleExplorerComponent {
     if (this.openId() === m.id) { this.close(); return; }
     this.openId.set(m.id);
     // Expand the menu that holds the current page; otherwise start with every menu closed.
-    const current = m.id === this.activeModule() ? m.pages.find((p) => p.id === this.activePage())?.group : undefined;
-    this.openMenus.set(new Set(current ? [current] : []));
+    const current = m.id === this.activeModule() ? m.pages.find((p) => p.id === this.activePage()) : undefined;
+    this.openMenus.set(new Set(current ? [current.group, ...(current.subgroup ? [subMenuKey(current.group, current.subgroup)] : [])] : []));
     this.measure();
     if (focusFirst) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.flyout .fly-item')?.focus());
   }
 
   /** One control: expands every menu, or collapses them all once everything is open. */
-  toggleAll() { this.openMenus.set(this.allOpen() ? new Set() : new Set(this.menus().map((g) => g.name))); }
+  toggleAll() { this.openMenus.set(this.allOpen() ? new Set() : new Set(this.allKeys())); }
 
   /**
    * Menus fill the panel top to bottom, then continue in a new column to the right

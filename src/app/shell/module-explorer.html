@@ -53,20 +53,26 @@
           </button>
           @if (open) {
             <div class="fly-sub" role="group" [attr.aria-label]="g.name">
-              @for (p of g.pages; track p.id) {
-                @let fav = isFav(m.id, p.id);
-                <div class="fly-row">
-                  <a class="fly-item fly-page" role="menuitem" [attr.data-parent-menu]="g.name" [routerLink]="['/m', m.id, p.id]"
-                    [class.active]="activeModule() === m.id && activePage() === p.id" [attr.aria-current]="activeModule() === m.id && activePage() === p.id ? 'page' : null">
-                    <inf-icon class="fly-page-icon" [name]="pageIcon(p)" [size]="15" />
-                    <span class="fly-label">{{ p.name }}</span>
-                    @if (!perms.canChange(m.id, p.id)) { <inf-icon class="fly-lock" name="lock" [size]="12" aria-label="View only" /> }
-                  </a>
-                  <button type="button" class="fly-star" [class.on]="fav" (click)="toggleFav(m.id, p.id)" [attr.aria-pressed]="fav"
-                    [attr.aria-label]="(fav ? 'Remove ' : 'Add ') + p.name + (fav ? ' from favorites' : ' to favorites')" [title]="fav ? 'Remove from favorites' : 'Add to favorites'">
-                    <inf-icon [name]="fav ? 'star-filled' : 'star'" [size]="14" />
-                  </button>
-                </div>
+              @for (it of menuItems(g.name, g.pages); track $index) {
+                @if (it.kind === 'page') {
+                  <ng-container *ngTemplateOutlet="pageRow; context: { $implicit: it.page, parent: g.name }" />
+                } @else {
+                  @let subOpen = openMenus().has(it.key);
+                  <div class="fly-menu fly-submenu" [class.open]="subOpen">
+                    <button type="button" class="fly-item fly-menu-head fly-sub-head" role="menuitem" [attr.data-menu]="it.key" [attr.data-parent-menu]="g.name"
+                      [attr.aria-expanded]="subOpen" (click)="toggleMenu(it.key)">
+                      <inf-icon class="fly-chev" name="chevron-right" [size]="13" />
+                      <span class="fly-label">{{ it.name }}</span>
+                    </button>
+                    @if (subOpen) {
+                      <div class="fly-sub fly-sub-nested" role="group" [attr.aria-label]="it.name">
+                        @for (p of it.pages; track p.id) {
+                          <ng-container *ngTemplateOutlet="pageRow; context: { $implicit: p, parent: it.key }" />
+                        }
+                      </div>
+                    }
+                  </div>
+                }
               }
             </div>
           }
@@ -75,3 +81,20 @@
     </div>
   </div>
 }
+
+<ng-template #pageRow let-p let-parent="parent">
+  @let m = openModule()!;
+  @let fav = isFav(m.id, p.id);
+  <div class="fly-row">
+    <a class="fly-item fly-page" role="menuitem" [attr.data-parent-menu]="parent" [routerLink]="['/m', m.id, p.id]"
+      [class.active]="activeModule() === m.id && activePage() === p.id" [attr.aria-current]="activeModule() === m.id && activePage() === p.id ? 'page' : null">
+      <inf-icon class="fly-page-icon" [name]="pageIcon(p)" [size]="15" />
+      <span class="fly-label">{{ p.name }}</span>
+      @if (!perms.canChange(m.id, p.id)) { <inf-icon class="fly-lock" name="lock" [size]="12" aria-label="View only" /> }
+    </a>
+    <button type="button" class="fly-star" [class.on]="fav" (click)="toggleFav(m.id, p.id)" [attr.aria-pressed]="fav"
+      [attr.aria-label]="(fav ? 'Remove ' : 'Add ') + p.name + (fav ? ' from favorites' : ' to favorites')" [title]="fav ? 'Remove from favorites' : 'Add to favorites'">
+      <inf-icon [name]="fav ? 'star-filled' : 'star'" [size]="14" />
+    </button>
+  </div>
+</ng-template>

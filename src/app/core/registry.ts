@@ -603,7 +603,7 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'product-management', name: 'Product management', icon: 'tag',
     summary: 'Products, variants, bills of materials, formulas, dimensions, categories and product setup.',
-    menus: ['Products', 'Bills of materials and formulas', 'Reports', 'Dimension', 'Matrix type', 'Categories', 'Setup'],
+    menus: ['Products', 'Bills of materials and formulas', 'Reports', 'Categories', 'Setup'],
     pages: [
       /* ---------------- Products ---------------- */
       {
@@ -682,92 +682,6 @@ export const MODULES: ModuleDef[] = [
         ],
       },
 
-      /* ---------------- Dimension ---------------- */
-      {
-        id: 'product-dimensions', name: 'Product dimension', noun: 'product dimension group', group: 'Dimension', icon: 'grid', count: 6, titleKey: 'name',
-        columns: [
-          id('PDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'PDG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Size-Color', 'Size-Color-Style', 'Size', 'Color', 'Size-Style', 'Configuration'], { width: 180, required: true }),
-          cyc('active', 'Active dimensions', ['Size, Color', 'Size, Color, Style', 'Size', 'Color', 'Size, Style', 'Configuration'], { width: 180 }),
-          num('products', 'Products', 2, 40), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'storage-dimensions', name: 'Storage dimension', noun: 'storage dimension group', group: 'Dimension', icon: 'warehouse', count: 4, titleKey: 'name',
-        columns: [
-          id('SDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'SDG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Site-Warehouse', 'Site-Warehouse-Location', 'Site-Warehouse-Location-Pallet', 'Site only'], { width: 240, required: true }),
-          cyc('warehouseMandatory', 'Warehouse mandatory', ['Yes', 'Yes', 'Yes', 'No'], { width: 160 }),
-          cyc('locationActive', 'Location tracked', ['No', 'Yes', 'Yes', 'No'], { width: 140 }),
-          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'tracking-dimensions', name: 'Tracking dimension', noun: 'tracking dimension group', group: 'Dimension', icon: 'badge', count: 4, titleKey: 'name',
-        columns: [
-          id('TDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'TDG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['None', 'Batch', 'Serial', 'Batch-Serial'], { width: 180, required: true }),
-          cyc('batch', 'Batch number', ['No', 'Yes', 'No', 'Yes'], { width: 130 }), cyc('serial', 'Serial number', ['No', 'No', 'Yes', 'Yes'], { width: 130 }),
-          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-
-      /* ---------------- Matrix type ---------------- */
-      {
-        id: 'sizes', name: 'Sizes', noun: 'size', group: 'Matrix type', icon: 'ruler', count: 12, titleKey: 'name',
-        columns: [
-          id('SZ-', 'Size', { gen: { k: 'seq', prefix: 'SZ-', start: 1, pad: 3 } }),
-          cyc('name', 'Size', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '40', '42', '44', '46', '48'], { width: 100, required: true }),
-          cyc('description', 'Description', ['Extra small', 'Small', 'Medium', 'Large', 'Extra large', 'Double extra large', 'EU 38', 'EU 40', 'EU 42', 'EU 44', 'EU 46', 'EU 48'], { width: 180 }),
-          cyc('group', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU'], { width: 150 }),
-          status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'size-groups', name: 'Size groups', noun: 'size group', group: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
-        columns: [
-          id('SZG-', 'Size group', { gen: { k: 'seq', prefix: 'SZG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Apparel letters', 'Footwear EU', 'Trousers waist', 'Glove sizes'], { width: 180, required: true }),
-          cyc('sizes', 'Sizes', ['XS, S, M, L, XL, XXL', '38 – 48', '28 – 42', 'S, M, L, XL'], { width: 200 }), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'colors', name: 'Colors', noun: 'color', group: 'Matrix type', icon: 'palette', count: 10, titleKey: 'name',
-        columns: [
-          id('CLR-', 'Color', { gen: { k: 'seq', prefix: 'CLR-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Black', 'White', 'Navy', 'Red', 'Hi-vis yellow', 'Hi-vis orange', 'Grey', 'Green', 'Royal blue', 'Khaki'], { width: 160, required: true }),
-          cyc('hex', 'Color code', ['#1B1B1B', '#FFFFFF', '#1F2A44', '#C62828', '#E6F21C', '#FF7A00', '#8A8F98', '#2E7D32', '#2856C8', '#B9A57A'], { width: 120 }),
-          cyc('group', 'Color group', ['Core colors', 'Core colors', 'Corporate colors', 'Core colors', 'Hi-vis colors', 'Hi-vis colors', 'Core colors', 'Corporate colors', 'Corporate colors', 'Core colors'], { width: 150 }),
-          status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'color-groups', name: 'Color groups', noun: 'color group', group: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
-        columns: [
-          id('CLG-', 'Color group', { gen: { k: 'seq', prefix: 'CLG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Core colors', 'Hi-vis colors', 'Corporate colors', 'Seasonal colors'], { width: 180, required: true }),
-          cyc('colors', 'Colors', ['Black, White, Red, Grey, Khaki', 'Hi-vis yellow, Hi-vis orange', 'Navy, Green, Royal blue', 'Assigned each season'], { width: 240 }),
-          status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'styles', name: 'Styles', noun: 'style', group: 'Matrix type', icon: 'designer', count: 6, titleKey: 'name',
-        columns: [
-          id('STY-', 'Style', { gen: { k: 'seq', prefix: 'STY-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Short sleeve', 'Long sleeve', 'Slim fit', 'Regular fit', 'Reflective', 'Insulated'], { width: 160, required: true }),
-          cyc('group', 'Style group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
-          status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'style-groups', name: 'Style groups', noun: 'style group', group: 'Matrix type', icon: 'layers', count: 3, titleKey: 'name',
-        columns: [
-          id('STG-', 'Style group', { gen: { k: 'seq', prefix: 'STG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Shirt styles', 'Trouser fits', 'Outerwear styles'], { width: 180, required: true }),
-          cyc('styles', 'Styles', ['Short sleeve, Long sleeve', 'Slim fit, Regular fit', 'Reflective, Insulated'], { width: 220 }), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-
       /* ---------------- Categories ---------------- */
       {
         id: 'categories', name: 'Category', noun: 'category', group: 'Categories', icon: 'tag', count: 7, titleKey: 'name',
@@ -789,7 +703,7 @@ export const MODULES: ModuleDef[] = [
 
       /* ---------------- Setup ---------------- */
       {
-        id: 'pim-parameters', name: 'Product information management parameters', noun: 'parameter', group: 'Setup', icon: 'sliders', count: 8, titleKey: 'name',
+        id: 'pim-parameters', name: 'Product management configuration', noun: 'configuration setting', group: 'Setup', icon: 'sliders', count: 8, titleKey: 'name',
         columns: [
           id('PIM-', 'Parameter', { gen: { k: 'seq', prefix: 'PIM-', start: 1, pad: 3 } }),
           cyc('name', 'Parameter', ['Product number sequence', 'Default product type', 'Default storage dimension', 'Default tracking dimension', 'Use product lifecycle states', 'Default lifecycle state on release', 'Variant naming format', 'Require category on new products'], { width: 260, required: true }),
@@ -815,6 +729,92 @@ export const MODULES: ModuleDef[] = [
           cyc('sales', 'Can be sold', ['No', 'No', 'Yes', 'Yes', 'No', 'No'], { width: 120 }), status(['Active', 'Inactive'], [1, 0]),
         ],
       },
+      /* ---------------- Setup > Dimension ---------------- */
+      {
+        id: 'product-dimensions', name: 'Product dimension', noun: 'product dimension group', group: 'Setup', subgroup: 'Dimension', icon: 'grid', count: 6, titleKey: 'name',
+        columns: [
+          id('PDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'PDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Size-Color', 'Size-Color-Style', 'Size', 'Color', 'Size-Style', 'Configuration'], { width: 180, required: true }),
+          cyc('active', 'Active dimensions', ['Size, Color', 'Size, Color, Style', 'Size', 'Color', 'Size, Style', 'Configuration'], { width: 180 }),
+          num('products', 'Products', 2, 40), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'storage-dimensions', name: 'Storage dimension', noun: 'storage dimension group', group: 'Setup', subgroup: 'Dimension', icon: 'warehouse', count: 4, titleKey: 'name',
+        columns: [
+          id('SDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'SDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Site-Warehouse', 'Site-Warehouse-Location', 'Site-Warehouse-Location-Pallet', 'Site only'], { width: 240, required: true }),
+          cyc('warehouseMandatory', 'Warehouse mandatory', ['Yes', 'Yes', 'Yes', 'No'], { width: 160 }),
+          cyc('locationActive', 'Location tracked', ['No', 'Yes', 'Yes', 'No'], { width: 140 }),
+          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'tracking-dimensions', name: 'Tracking dimension', noun: 'tracking dimension group', group: 'Setup', subgroup: 'Dimension', icon: 'badge', count: 4, titleKey: 'name',
+        columns: [
+          id('TDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'TDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['None', 'Batch', 'Serial', 'Batch-Serial'], { width: 180, required: true }),
+          cyc('batch', 'Batch number', ['No', 'Yes', 'No', 'Yes'], { width: 130 }), cyc('serial', 'Serial number', ['No', 'No', 'Yes', 'Yes'], { width: 130 }),
+          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
+      /* ---------------- Setup > Matrix type ---------------- */
+      {
+        id: 'sizes', name: 'Sizes', noun: 'size', group: 'Setup', subgroup: 'Matrix type', icon: 'ruler', count: 12, titleKey: 'name',
+        columns: [
+          id('SZ-', 'Size', { gen: { k: 'seq', prefix: 'SZ-', start: 1, pad: 3 } }),
+          cyc('name', 'Size', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '40', '42', '44', '46', '48'], { width: 100, required: true }),
+          cyc('description', 'Description', ['Extra small', 'Small', 'Medium', 'Large', 'Extra large', 'Double extra large', 'EU 38', 'EU 40', 'EU 42', 'EU 44', 'EU 46', 'EU 48'], { width: 180 }),
+          cyc('group', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU'], { width: 150 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'size-groups', name: 'Size groups', noun: 'size group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
+        columns: [
+          id('SZG-', 'Size group', { gen: { k: 'seq', prefix: 'SZG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Apparel letters', 'Footwear EU', 'Trousers waist', 'Glove sizes'], { width: 180, required: true }),
+          cyc('sizes', 'Sizes', ['XS, S, M, L, XL, XXL', '38 – 48', '28 – 42', 'S, M, L, XL'], { width: 200 }), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'colors', name: 'Colors', noun: 'color', group: 'Setup', subgroup: 'Matrix type', icon: 'palette', count: 10, titleKey: 'name',
+        columns: [
+          id('CLR-', 'Color', { gen: { k: 'seq', prefix: 'CLR-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Black', 'White', 'Navy', 'Red', 'Hi-vis yellow', 'Hi-vis orange', 'Grey', 'Green', 'Royal blue', 'Khaki'], { width: 160, required: true }),
+          cyc('hex', 'Color code', ['#1B1B1B', '#FFFFFF', '#1F2A44', '#C62828', '#E6F21C', '#FF7A00', '#8A8F98', '#2E7D32', '#2856C8', '#B9A57A'], { width: 120 }),
+          cyc('group', 'Color group', ['Core colors', 'Core colors', 'Corporate colors', 'Core colors', 'Hi-vis colors', 'Hi-vis colors', 'Core colors', 'Corporate colors', 'Corporate colors', 'Core colors'], { width: 150 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'color-groups', name: 'Color groups', noun: 'color group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
+        columns: [
+          id('CLG-', 'Color group', { gen: { k: 'seq', prefix: 'CLG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Core colors', 'Hi-vis colors', 'Corporate colors', 'Seasonal colors'], { width: 180, required: true }),
+          cyc('colors', 'Colors', ['Black, White, Red, Grey, Khaki', 'Hi-vis yellow, Hi-vis orange', 'Navy, Green, Royal blue', 'Assigned each season'], { width: 240 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'styles', name: 'Styles', noun: 'style', group: 'Setup', subgroup: 'Matrix type', icon: 'designer', count: 6, titleKey: 'name',
+        columns: [
+          id('STY-', 'Style', { gen: { k: 'seq', prefix: 'STY-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Short sleeve', 'Long sleeve', 'Slim fit', 'Regular fit', 'Reflective', 'Insulated'], { width: 160, required: true }),
+          cyc('group', 'Style group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'style-groups', name: 'Style groups', noun: 'style group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 3, titleKey: 'name',
+        columns: [
+          id('STG-', 'Style group', { gen: { k: 'seq', prefix: 'STG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Shirt styles', 'Trouser fits', 'Outerwear styles'], { width: 180, required: true }),
+          cyc('styles', 'Styles', ['Short sleeve, Long sleeve', 'Slim fit, Regular fit', 'Reflective, Insulated'], { width: 220 }), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
     ],
     workspace: {
       name: 'Product information',
@@ -1484,6 +1484,24 @@ const MENU_ICONS: Record<string, string> = { Transactions: 'file', Masters: 'dat
 
 /** Icon for a page in the module menu: its own, else one for its menu. */
 export function pageIcon(p: PageDef): string { return p.icon ?? MENU_ICONS[p.group] ?? 'file'; }
+
+/** An entry inside a menu: a page, or a sub-menu (e.g. Setup > Dimension) holding its own pages. */
+export type MenuItem =
+  | { kind: 'page'; page: PageDef }
+  | { kind: 'sub'; name: string; key: string; pages: PageDef[] };
+
+/** Key used to open or close a sub-menu, e.g. "Setup/Dimension". */
+export const subMenuKey = (menu: string, sub: string) => `${menu}/${sub}`;
+
+/** A menu's entries in order: pages first, then each sub-menu with its pages. */
+export function menuItems(menu: string, pages: PageDef[]): MenuItem[] {
+  const own = (p: PageDef) => (p.group === menu ? p.subgroup : undefined);
+  const items: MenuItem[] = pages.filter((p) => !own(p)).map((page) => ({ kind: 'page', page }));
+  for (const name of [...new Set(pages.map(own).filter((x): x is string => !!x))]) {
+    items.push({ kind: 'sub', name, key: subMenuKey(menu, name), pages: pages.filter((p) => own(p) === name) });
+  }
+  return items;
+}
 
 /** A module's menus in display order, each with its pages; empty menus are left out. */
 export function menuGroups(m: ModuleDef): { name: string; pages: PageDef[] }[] {

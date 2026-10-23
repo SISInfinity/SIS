@@ -50,6 +50,8 @@ export interface PageDef {
   noun: string;
   /** Menu the page sits under in the module's navigation (e.g. "Transactions", or a module-specific menu). */
   group: string;
+  /** Optional sub-menu inside the menu, e.g. "Dimension" under Setup. */
+  subgroup?: string;
   /** List newest records first (defaults to true for "Transactions"). */
   newestFirst?: boolean;
   /** Icon shown beside the page in the module menu (defaults by menu). */

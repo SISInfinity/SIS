@@ -14,13 +14,14 @@ export class BreadcrumbService {
 }
 
 /**
- * Full trail to a page: Home > Module > Menu > Page.
+ * Full trail to a page: Home > Module > Menu > (Sub-menu) > Page.
  * The page link is included when a deeper item (a record) follows.
  */
 export function pageTrail(m: ModuleDef, p: PageDef | undefined, linkPage = false): Crumb[] {
   const trail: Crumb[] = [{ label: 'Home', route: ['/'] }, { label: m.name, route: m.workspace ? ['/m', m.id] : undefined }];
   if (!p) return trail;
   if (p.group) trail.push({ label: p.group });
+  if (p.subgroup) trail.push({ label: p.subgroup });
   trail.push({ label: p.name, route: linkPage ? ['/m', m.id, p.id] : undefined });
   return trail;
 }
