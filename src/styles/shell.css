@@ -209,6 +209,8 @@ input[type='checkbox'] { accent-color: var(--accent); width: 14px; height: 14px;
 .fly-sub { margin: 2px 0 6px 17px; padding-left: 10px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; animation: expand var(--t) var(--ease-out); }
 .fly-page { min-height: 32px; font-size: var(--fs-sm); gap: 9px; }
 .fly-page-icon { color: var(--text-3); flex: none; }
+/* Long page names wrap to a second line instead of being cut off. */
+.fly-page .fly-label { white-space: normal; overflow: visible; line-height: 1.3; padding: 6px 0; overflow-wrap: anywhere; }
 .fly-page:hover .fly-page-icon, .fly-page.active .fly-page-icon { color: var(--accent); }
 .fly-page::before {
   content: ''; position: absolute; left: -11px; top: 50%; width: 2px; height: 0; border-radius: 2px;

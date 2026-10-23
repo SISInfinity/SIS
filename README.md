@@ -106,6 +106,18 @@ By default a module's menus are Transactions, Masters, Inquiries and Setup. A mo
 | System configuration | License configuration (subscriptions), Feature management, Batch jobs, System configuration |
 | Tax Setup | Tax codes, Tax groups, Tax Assign |
 
+Product management:
+
+| Menu | Pages |
+|---|---|
+| Products | Products, Matrix Products, Released Products, Products by category |
+| Bills of materials and formulas | Bills of materials, Formulas |
+| Reports | Bill of materials lines, Bill of materials where-used |
+| Dimension | Product dimension, Storage dimension, Tracking dimension |
+| Matrix type | Sizes, Size groups, Colors, Color groups, Styles, Style groups |
+| Categories | Category, Category hierarchies |
+| Setup | Product information management parameters, Product relationship types, Product lifecycle state |
+
 ## Keyboard
 
 | Keys | Action |

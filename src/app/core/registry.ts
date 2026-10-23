@@ -602,48 +602,227 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: 'product-management', name: 'Product management', icon: 'tag',
-    summary: 'Products, categories, bills of materials and price lists.',
+    summary: 'Products, variants, bills of materials, formulas, dimensions, categories and product setup.',
+    menus: ['Products', 'Bills of materials and formulas', 'Reports', 'Dimension', 'Matrix type', 'Categories', 'Setup'],
     pages: [
+      /* ---------------- Products ---------------- */
       {
-        id: 'products', name: 'Released products', noun: 'product', group: 'Masters', count: 18, titleKey: 'name',
+        id: 'products', name: 'Products', noun: 'product', group: 'Products', icon: 'boxes', count: 18, titleKey: 'name',
+        columns: [
+          id('P-', 'Product number', { gen: { k: 'seq', prefix: 'P-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
+          list('type', 'Product type', ['Item', 'Service'], { width: 110 }), list('subtype', 'Product subtype', ['Product', 'Product master'], { width: 140 }),
+          txt('category', 'Category', 'categories', { width: 160 }), list('storageDim', 'Storage dimension', ['Site-Warehouse', 'Site-Warehouse-Location'], { width: 180 }),
+          list('trackingDim', 'Tracking dimension', ['None', 'Batch', 'Serial'], { width: 150 }), status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
+        ],
+        derive: (r, _rng, i) => { r['name'] = ITEM_NAMES[i % ITEM_NAMES.length]; r['type'] = 'Item'; r['subtype'] = 'Product'; },
+      },
+      {
+        id: 'matrix-products', name: 'Matrix Products', noun: 'matrix product', group: 'Products', icon: 'grid', count: 10, titleKey: 'name',
+        columns: [
+          id('PM-', 'Product master', { gen: { k: 'seq', prefix: 'PM-', start: 2001, pad: 5 } }),
+          cyc('name', 'Product name', ['Work polo shirt', 'Safety coverall', 'Hi-vis vest', 'Safety boots', 'Cotton T-shirt', 'Chef jacket', 'Uniform trousers', 'Rain jacket', 'Fleece pullover', 'Industrial gloves'], { width: 200, required: true }),
+          cyc('dimensions', 'Product dimension', ['Size-Color', 'Size-Color-Style', 'Size-Color', 'Size', 'Size-Color', 'Size-Color-Style', 'Size-Style', 'Size-Color', 'Size-Color', 'Size'], { width: 170 }),
+          cyc('sizeGroup', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Apparel letters', 'Apparel letters', 'Trousers waist', 'Apparel letters', 'Apparel letters', 'Glove sizes'], { width: 150 }),
+          list('colorGroup', 'Color group', ['Core colors', 'Hi-vis colors', 'Corporate colors'], { width: 150 }),
+          num('variants', 'Variants', 6, 48), status(['Active', 'Draft', 'Discontinued'], [7, 2, 1]),
+        ],
+      },
+      {
+        id: 'released-products', name: 'Released Products', noun: 'released product', group: 'Products', icon: 'check', count: 18, titleKey: 'name',
         columns: [
           id('ITM-', 'Item number', { gen: { k: 'seq', prefix: 'ITM-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
-          txt('category', 'Category', 'categories', { width: 160 }), list('type', 'Product type', ['Item', 'Service'], { width: 110 }),
-          list('unit', 'Unit', ['pcs', 'm', 'kg', 'roll', 'box'], { width: 80 }), money('price', 'Base price', 2, 4200), status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
+          list('company', 'Company', ['AE01', 'AE02', 'SA01', 'OM01'], { width: 100 }), txt('category', 'Category', 'categories', { width: 160 }),
+          list('type', 'Product type', ['Item', 'Service'], { width: 110 }), list('unit', 'Unit', ['pcs', 'm', 'kg', 'roll', 'box'], { width: 80 }),
+          money('price', 'Base price', 2, 4200), status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
         ],
         derive: (r, _rng, i) => { r['name'] = ITEM_NAMES[i % ITEM_NAMES.length]; },
       },
       {
-        id: 'boms', name: 'Bills of materials', noun: 'bill of materials', group: 'Masters', count: 40, titleKey: 'product',
+        id: 'products-by-category', name: 'Products by category', noun: 'category assignment', group: 'Products', icon: 'tag', count: 36, titleKey: 'product',
+        columns: [
+          id('PCA-', 'Assignment'), txt('category', 'Category', 'categories', { width: 170 }), txt('product', 'Product', 'items', { width: 210 }),
+          list('hierarchy', 'Category hierarchy', ['Retail product hierarchy', 'Procurement category hierarchy', 'Sales reporting hierarchy'], { width: 220 }),
+          dt('from', 'Assigned on', -400, 0), status(['Active', 'Inactive'], [9, 1]),
+        ],
+      },
+
+      /* ---------------- Bills of materials and formulas ---------------- */
+      {
+        id: 'boms', name: 'Bills of materials', noun: 'bill of materials', group: 'Bills of materials and formulas', icon: 'layers', count: 40, titleKey: 'product',
         columns: [
           id('BOM-', 'BOM'), txt('product', 'Product', 'items', { width: 210 }), pat('version', 'Version', 'V#', { width: 90 }), num('lines', 'Component lines', 2, 36),
           dt('from', 'Valid from', -500, 0), status(['Approved', 'Draft', 'Inactive'], [7, 2, 1]),
         ],
       },
       {
-        id: 'price-lists', name: 'Price lists', noun: 'price list', group: 'Setup', count: 14, titleKey: 'name',
+        id: 'formulas', name: 'Formulas', noun: 'formula', group: 'Bills of materials and formulas', icon: 'flask', count: 16, titleKey: 'product',
         columns: [
-          id('PL-', 'Price list'), list('name', 'Name', ['Retail 2026', 'Wholesale GCC', 'Hospitality contract', 'Export USD', 'Staff pricing'], { width: 190 }),
-          list('currency', 'Currency', ['AED', 'USD', 'SAR'], { width: 96 }), dt('from', 'Valid from', -280, 30), num('items', 'Items', 40, 2200),
-          status(['Active', 'Scheduled', 'Expired'], [6, 2, 2]),
+          id('FRM-', 'Formula'),
+          list('product', 'Product', ['Industrial cleaner 5L', 'Paint base white 20L', 'Adhesive compound', 'Lubricant grease EP2', 'Disinfectant concentrate', 'Concrete admixture'], { width: 210 }),
+          pat('version', 'Version', 'V#', { width: 90 }), num('batch', 'Batch size', 100, 5000), list('unit', 'Unit', ['kg', 'L'], { width: 80 }),
+          num('ingredients', 'Ingredients', 3, 18), dt('from', 'Valid from', -400, 0), status(['Approved', 'Draft', 'Inactive'], [6, 2, 1]),
+        ],
+      },
+
+      /* ---------------- Reports ---------------- */
+      {
+        id: 'bom-lines', name: 'Bill of materials lines', noun: 'BOM line', group: 'Reports', icon: 'log', count: 120, titleKey: 'component',
+        columns: [
+          id('BOML-', 'Line'), pat('bom', 'BOM', 'BOM-0010##', { width: 130 }), num('lineNo', 'Line number', 1, 30, { width: 100 }),
+          txt('component', 'Component', 'items', { width: 210 }), num('qty', 'Quantity', 1, 40), list('unit', 'Unit', ['pcs', 'm', 'kg', 'roll'], { width: 80 }),
+          list('lineType', 'Line type', ['Item', 'Phantom', 'Pegged supply', 'Vendor'], { width: 130 }), status(['Approved', 'Draft'], [8, 2]),
         ],
       },
       {
-        id: 'categories', name: 'Product categories', noun: 'category', group: 'Setup', count: 7, titleKey: 'name',
+        id: 'bom-where-used', name: 'Bill of materials where-used', noun: 'where-used entry', group: 'Reports', icon: 'mapping', count: 60, titleKey: 'component',
+        columns: [
+          id('WU-', 'Reference'), txt('component', 'Component', 'items', { width: 200 }), pat('bom', 'Used in BOM', 'BOM-0010##', { width: 130 }),
+          txt('parent', 'Parent product', 'items', { width: 200 }), num('qty', 'Quantity per', 1, 24), dt('from', 'Valid from', -500, 0),
+          status(['Approved', 'Draft', 'Inactive'], [7, 2, 1]),
+        ],
+      },
+
+      /* ---------------- Dimension ---------------- */
+      {
+        id: 'product-dimensions', name: 'Product dimension', noun: 'product dimension group', group: 'Dimension', icon: 'grid', count: 6, titleKey: 'name',
+        columns: [
+          id('PDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'PDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Size-Color', 'Size-Color-Style', 'Size', 'Color', 'Size-Style', 'Configuration'], { width: 180, required: true }),
+          cyc('active', 'Active dimensions', ['Size, Color', 'Size, Color, Style', 'Size', 'Color', 'Size, Style', 'Configuration'], { width: 180 }),
+          num('products', 'Products', 2, 40), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'storage-dimensions', name: 'Storage dimension', noun: 'storage dimension group', group: 'Dimension', icon: 'warehouse', count: 4, titleKey: 'name',
+        columns: [
+          id('SDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'SDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Site-Warehouse', 'Site-Warehouse-Location', 'Site-Warehouse-Location-Pallet', 'Site only'], { width: 240, required: true }),
+          cyc('warehouseMandatory', 'Warehouse mandatory', ['Yes', 'Yes', 'Yes', 'No'], { width: 160 }),
+          cyc('locationActive', 'Location tracked', ['No', 'Yes', 'Yes', 'No'], { width: 140 }),
+          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'tracking-dimensions', name: 'Tracking dimension', noun: 'tracking dimension group', group: 'Dimension', icon: 'badge', count: 4, titleKey: 'name',
+        columns: [
+          id('TDG-', 'Dimension group', { gen: { k: 'seq', prefix: 'TDG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['None', 'Batch', 'Serial', 'Batch-Serial'], { width: 180, required: true }),
+          cyc('batch', 'Batch number', ['No', 'Yes', 'No', 'Yes'], { width: 130 }), cyc('serial', 'Serial number', ['No', 'No', 'Yes', 'Yes'], { width: 130 }),
+          num('products', 'Products', 3, 120), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
+      /* ---------------- Matrix type ---------------- */
+      {
+        id: 'sizes', name: 'Sizes', noun: 'size', group: 'Matrix type', icon: 'ruler', count: 12, titleKey: 'name',
+        columns: [
+          id('SZ-', 'Size', { gen: { k: 'seq', prefix: 'SZ-', start: 1, pad: 3 } }),
+          cyc('name', 'Size', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '40', '42', '44', '46', '48'], { width: 100, required: true }),
+          cyc('description', 'Description', ['Extra small', 'Small', 'Medium', 'Large', 'Extra large', 'Double extra large', 'EU 38', 'EU 40', 'EU 42', 'EU 44', 'EU 46', 'EU 48'], { width: 180 }),
+          cyc('group', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU'], { width: 150 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'size-groups', name: 'Size groups', noun: 'size group', group: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
+        columns: [
+          id('SZG-', 'Size group', { gen: { k: 'seq', prefix: 'SZG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Apparel letters', 'Footwear EU', 'Trousers waist', 'Glove sizes'], { width: 180, required: true }),
+          cyc('sizes', 'Sizes', ['XS, S, M, L, XL, XXL', '38 – 48', '28 – 42', 'S, M, L, XL'], { width: 200 }), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'colors', name: 'Colors', noun: 'color', group: 'Matrix type', icon: 'palette', count: 10, titleKey: 'name',
+        columns: [
+          id('CLR-', 'Color', { gen: { k: 'seq', prefix: 'CLR-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Black', 'White', 'Navy', 'Red', 'Hi-vis yellow', 'Hi-vis orange', 'Grey', 'Green', 'Royal blue', 'Khaki'], { width: 160, required: true }),
+          cyc('hex', 'Color code', ['#1B1B1B', '#FFFFFF', '#1F2A44', '#C62828', '#E6F21C', '#FF7A00', '#8A8F98', '#2E7D32', '#2856C8', '#B9A57A'], { width: 120 }),
+          cyc('group', 'Color group', ['Core colors', 'Core colors', 'Corporate colors', 'Core colors', 'Hi-vis colors', 'Hi-vis colors', 'Core colors', 'Corporate colors', 'Corporate colors', 'Core colors'], { width: 150 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'color-groups', name: 'Color groups', noun: 'color group', group: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
+        columns: [
+          id('CLG-', 'Color group', { gen: { k: 'seq', prefix: 'CLG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Core colors', 'Hi-vis colors', 'Corporate colors', 'Seasonal colors'], { width: 180, required: true }),
+          cyc('colors', 'Colors', ['Black, White, Red, Grey, Khaki', 'Hi-vis yellow, Hi-vis orange', 'Navy, Green, Royal blue', 'Assigned each season'], { width: 240 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'styles', name: 'Styles', noun: 'style', group: 'Matrix type', icon: 'designer', count: 6, titleKey: 'name',
+        columns: [
+          id('STY-', 'Style', { gen: { k: 'seq', prefix: 'STY-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Short sleeve', 'Long sleeve', 'Slim fit', 'Regular fit', 'Reflective', 'Insulated'], { width: 160, required: true }),
+          cyc('group', 'Style group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'style-groups', name: 'Style groups', noun: 'style group', group: 'Matrix type', icon: 'layers', count: 3, titleKey: 'name',
+        columns: [
+          id('STG-', 'Style group', { gen: { k: 'seq', prefix: 'STG-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Shirt styles', 'Trouser fits', 'Outerwear styles'], { width: 180, required: true }),
+          cyc('styles', 'Styles', ['Short sleeve, Long sleeve', 'Slim fit, Regular fit', 'Reflective, Insulated'], { width: 220 }), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
+      /* ---------------- Categories ---------------- */
+      {
+        id: 'categories', name: 'Category', noun: 'category', group: 'Categories', icon: 'tag', count: 7, titleKey: 'name',
         columns: [
           id('CAT-', 'Category'), cyc('name', 'Name', [], { width: 200 }), num('products', 'Products', 12, 340), txt('owner', 'Category manager', 'people', { width: 170 }),
-          status(['Active', 'Inactive'], [9, 1]),
+          status(['Active', 'Inactive'], [1, 0]),
         ],
         derive: (r, _rng, i) => { r['name'] = CATEGORIES[i % CATEGORIES.length]; },
+      },
+      {
+        id: 'category-hierarchies', name: 'Category hierarchies', noun: 'category hierarchy', group: 'Categories', icon: 'hierarchy', count: 4, titleKey: 'name',
+        columns: [
+          id('CH-', 'Hierarchy', { gen: { k: 'seq', prefix: 'CH-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Retail product hierarchy', 'Procurement category hierarchy', 'Commodity code hierarchy', 'Sales reporting hierarchy'], { width: 240, required: true }),
+          cyc('role', 'Used for', ['Retail assortments', 'Procurement', 'Customs and trade', 'Sales reporting'], { width: 170 }),
+          num('levels', 'Levels', 2, 5), num('categories', 'Categories', 7, 60), status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+
+      /* ---------------- Setup ---------------- */
+      {
+        id: 'pim-parameters', name: 'Product information management parameters', noun: 'parameter', group: 'Setup', icon: 'sliders', count: 8, titleKey: 'name',
+        columns: [
+          id('PIM-', 'Parameter', { gen: { k: 'seq', prefix: 'PIM-', start: 1, pad: 3 } }),
+          cyc('name', 'Parameter', ['Product number sequence', 'Default product type', 'Default storage dimension', 'Default tracking dimension', 'Use product lifecycle states', 'Default lifecycle state on release', 'Variant naming format', 'Require category on new products'], { width: 260, required: true }),
+          cyc('value', 'Value', ['P-######', 'Item', 'Site-Warehouse', 'None', 'Yes', 'Active', 'Name - Size - Color', 'Yes'], { width: 200 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'relationship-types', name: 'Product relationship types', noun: 'relationship type', group: 'Setup', icon: 'endpoint', count: 6, titleKey: 'name',
+        columns: [
+          id('REL-', 'Type', { gen: { k: 'seq', prefix: 'REL-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Accessory', 'Bundle', 'Cross-sell', 'Up-sell', 'Substitute', 'Spare part'], { width: 160, required: true }),
+          cyc('description', 'Description', ['Sold alongside the main product', 'Sold together as one product', 'Suggested with the product', 'Higher-value alternative', 'Can replace the product', 'Used to service the product'], { width: 260 }),
+          status(['Active', 'Inactive'], [1, 0]),
+        ],
+      },
+      {
+        id: 'lifecycle-states', name: 'Product lifecycle state', noun: 'lifecycle state', group: 'Setup', icon: 'refresh', count: 6, titleKey: 'name',
+        columns: [
+          id('PLS-', 'State', { gen: { k: 'seq', prefix: 'PLS-', start: 1, pad: 3 } }),
+          cyc('name', 'Name', ['Design', 'Prototype', 'Active', 'Phase-out', 'Discontinued', 'Obsolete'], { width: 160, required: true }),
+          cyc('planning', 'Active for planning', ['No', 'No', 'Yes', 'Yes', 'No', 'No'], { width: 150 }),
+          cyc('sales', 'Can be sold', ['No', 'No', 'Yes', 'Yes', 'No', 'No'], { width: 120 }), status(['Active', 'Inactive'], [1, 0]),
+        ],
       },
     ],
     workspace: {
       name: 'Product information',
       kpis: [
-        { label: 'Active products', page: 'products', agg: 'count', where: { field: 'status', in: ['Active'] }, fmt: 'number' },
-        { label: 'Products in draft', page: 'products', agg: 'count', where: { field: 'status', in: ['Draft'] }, fmt: 'number', goodWhen: 'down' },
+        { label: 'Active products', page: 'released-products', agg: 'count', where: { field: 'status', in: ['Active'] }, fmt: 'number' },
+        { label: 'Products in draft', page: 'released-products', agg: 'count', where: { field: 'status', in: ['Draft'] }, fmt: 'number', goodWhen: 'down' },
         { label: 'Approved BOMs', page: 'boms', agg: 'count', where: { field: 'status', in: ['Approved'] }, fmt: 'number' },
-        { label: 'Active price lists', page: 'price-lists', agg: 'count', where: { field: 'status', in: ['Active'] }, fmt: 'number' },
+        { label: 'Product variants', page: 'matrix-products', agg: 'sum', field: 'variants', fmt: 'number' },
       ],
       trend: { page: 'boms', date: 'from', value: 'lines', label: 'BOM component lines' },
       breakdown: { page: 'boms', field: 'status', label: 'BOMs by status' },
