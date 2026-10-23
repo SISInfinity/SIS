@@ -134,6 +134,8 @@ By default a module's menus are Transactions, Masters, Inquiries and Setup. A mo
 
 New companies start Inactive, so they can be created with only the required fields. Optional table rows (addresses, contacts, bank accounts, sequences) are validated only when present. Choosing a country on a new company fills in currency, time zone, language and tax authority. The setup checklist at the top of the record shows which sections are complete.
 
+**Branding (per company):** each company has its own logo (PNG, JPG, SVG or WebP, up to 300 KB) and banner (about 1600 × 400 px, up to 1 MB). Upload with the button or drag a file onto the box while editing; a document header preview shows how they combine with the brand color, name and footer. The logo also appears in the company list. Images are kept as data URLs in `CompanyBranding`; with a backend, upload the files to storage and save their URLs instead.
+
 ### Per-user favorites
 
 Favorites, recent destinations and selected workspaces belong to the signed-in user (`SessionService.user`) and are stored under `infinity.user.<id>.*`. A page starred in the module menu, on the page header or from the command palette is the same favorite everywhere for that user. In this build they persist in the browser; to share them across devices, load and save these three lists through your user-preferences API in `WorkbenchService.load()` and its save effects.

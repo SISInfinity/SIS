@@ -7,7 +7,8 @@ export interface CompanyAddress { id: string; name: string; street: string; city
 export interface CompanyContact { id: string; description: string; type: string; value: string; primary: boolean; }
 export interface CompanyBankAccount { id: string; bank: string; accountName: string; accountNumber: string; iban: string; swift: string; currency: string; primary: boolean; }
 export interface CompanyNumberSequence { id: string; document: string; format: string; next: string; }
-export interface CompanyBranding { logo: string; color: string; documentName: string; footer: string; }
+/** Logo and banner are image data URLs; with a backend, store the files and keep their URLs here. */
+export interface CompanyBranding { logo: string; banner: string; color: string; documentName: string; footer: string; }
 
 /** Everything held on a company (legal entity) record. */
 export interface CompanyDetail {
@@ -114,6 +115,9 @@ export class CompanyService {
     return structuredClone(this.store.get(id)!);
   }
 
+  /** A company's saved logo, for lists. Re-reads when any company is saved. */
+  logoFor(id: string): string { this.version(); return this.store.get(id)?.branding.logo ?? ''; }
+
   /** A new company starts Inactive: it can be saved with only the required fields and activated later. */
   blank(): CompanyDetail {
     const c = COUNTRY_DEFAULTS['United Arab Emirates'];
@@ -124,7 +128,7 @@ export class CompanyService {
       tradeLicense: '', licenseExpiry: '', licenseAuthority: '', chamberNumber: '', establishmentCard: '',
       vatGroup: 'Not registered', trn: '', taxAuthority: c.taxAuthority, taxRegisteredOn: '', taxPeriod: c.taxPeriod,
       bankAccounts: [], customsCode: '', portOfEntry: '', incoterms: '', numberSequences: [],
-      branding: { logo: '', color: '#2f6bff', documentName: '', footer: '' },
+      branding: { logo: '', banner: '', color: '#2f6bff', documentName: '', footer: '' },
     };
   }
 
@@ -183,7 +187,7 @@ export class CompanyService {
       customsCode: `${n(17).slice(0, 2)}-${n(17).slice(2)}`,
       portOfEntry: ['Fujairah Port', 'Jebel Ali Port', 'King Abdulaziz Port', 'Port of Sohar', 'Hamad Port', 'Khalifa Bin Salman Port'][i] ?? '', incoterms: 'FOB',
       numberSequences: standardSequences(id).map((s, k) => ({ ...s, next: String(1000 + ((i + 3) * (k + 7) * 37) % 9000).padStart(6, '0') })),
-      branding: { logo: '', color: ['#2f6bff', '#0e8f6a', '#7c5cff', '#d2691e', '#1d6fd1', '#cf2f3d'][i] ?? '#2f6bff', documentName: name, footer: `${name}, registered in ${city}` },
+      branding: { logo: '', banner: '', color: ['#2f6bff', '#0e8f6a', '#7c5cff', '#d2691e', '#1d6fd1', '#cf2f3d'][i] ?? '#2f6bff', documentName: name, footer: `${name}, registered in ${city}` },
     };
   }
 }

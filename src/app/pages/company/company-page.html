@@ -57,8 +57,9 @@
           @for (r of filtered(); track r._id) {
             <button type="button" class="co-item" role="option" [id]="'co-' + r['id']" [class.on]="r['id'] === selectedId() && !isNew()"
               [attr.aria-selected]="r['id'] === selectedId() && !isNew()" [attr.tabindex]="r['id'] === selectedId() ? 0 : -1" (click)="choose('' + r['id'])">
-              <span class="co-code">{{ r['id'] }}</span>
-              <span class="co-text"><span class="co-name">{{ r['name'] }}</span><span class="co-meta">{{ r['country'] }}</span></span>
+              @let logo = companies.logoFor('' + r['id']);
+              @if (logo) { <span class="co-logo"><img [src]="logo" alt="" /></span> } @else { <span class="co-code">{{ r['id'] }}</span> }
+              <span class="co-text"><span class="co-name">{{ r['name'] }}</span><span class="co-meta">@if (logo) {{{ r['id'] }} · }{{ r['country'] }}</span></span>
               @if (r['status'] !== 'Active') { <inf-status [value]="r['status']" /> }
             </button>
           } @empty {
@@ -315,21 +316,65 @@
                   }
 
                   @case ('branding') {
-                    <div class="brand-grid">
-                      <div class="brand-logo">
-                        <span class="cf-label">Logo</span>
-                        <div class="logo-box" [style.--brand]="d.branding.color">
-                          @if (d.branding.logo) { <img [src]="d.branding.logo" alt="Company logo" /> }
+                    <div class="brand-media">
+                      <!-- Logo -->
+                      <div class="brand-slot">
+                        <div class="brand-slot-head"><span class="cf-label" id="logo-label">Logo</span><span class="cf-hint">Square or wide, at least 256 px</span></div>
+                        <div class="img-drop logo-box" [style.--brand]="d.branding.color" [class.editable]="editing()" [class.over]="dropTarget() === 'logo'"
+                          (dragover)="dragOver('logo', $event)" (dragleave)="dropTarget.set(null)" (drop)="dropImage('logo', $event)" role="img"
+                          [attr.aria-label]="d.branding.logo ? 'Company logo' : 'No logo yet'">
+                          @if (d.branding.logo) { <img [src]="d.branding.logo" alt="" /> }
+                          @else if (editing()) { <span class="img-empty"><inf-icon name="image" [size]="22" /><span>Drop a logo here</span></span> }
                           @else { <span class="logo-placeholder">{{ d.id || '—' }}</span> }
                         </div>
                         @if (editing()) {
                           <div class="logo-actions">
-                            <label class="btn btn-secondary btn-sm"><inf-icon name="download" [size]="14" /> {{ d.branding.logo ? 'Replace logo' : 'Upload logo' }}
-                              <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" (change)="pickLogo($any($event.target))" hidden /></label>
-                            @if (d.branding.logo) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearLogo()">Remove</button> }
+                            <label class="btn btn-secondary btn-sm"><inf-icon name="upload" [size]="14" /> {{ d.branding.logo ? 'Replace logo' : 'Upload logo' }}
+                              <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" (change)="pickImage('logo', $any($event.target))" class="sr-only" /></label>
+                            @if (d.branding.logo) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearImage('logo')"><inf-icon name="trash" [size]="14" /> Remove</button> }
                           </div>
-                          <span class="cf-hint">PNG, JPG, SVG or WebP, up to 300 KB. Shown on printed documents.</span>
+                          <span class="cf-hint">PNG, JPG, SVG or WebP, up to 300 KB.</span>
                         }
+                      </div>
+
+                      <!-- Banner -->
+                      <div class="brand-slot brand-slot-wide">
+                        <div class="brand-slot-head"><span class="cf-label" id="banner-label">Banner</span><span class="cf-hint">Wide image, about 1600 × 400 px (4:1)</span></div>
+                        <div class="img-drop banner-box" [style.--brand]="d.branding.color" [class.editable]="editing()" [class.over]="dropTarget() === 'banner'"
+                          (dragover)="dragOver('banner', $event)" (dragleave)="dropTarget.set(null)" (drop)="dropImage('banner', $event)" role="img"
+                          [attr.aria-label]="d.branding.banner ? 'Company banner' : 'No banner yet'">
+                          @if (d.branding.banner) { <img [src]="d.branding.banner" alt="" /> }
+                          @else if (editing()) { <span class="img-empty"><inf-icon name="image" [size]="22" /><span>Drop a banner here</span></span> }
+                          @else { <span class="img-empty muted"><span>No banner</span></span> }
+                        </div>
+                        @if (editing()) {
+                          <div class="logo-actions">
+                            <label class="btn btn-secondary btn-sm"><inf-icon name="upload" [size]="14" /> {{ d.branding.banner ? 'Replace banner' : 'Upload banner' }}
+                              <input type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" (change)="pickImage('banner', $any($event.target))" class="sr-only" /></label>
+                            @if (d.branding.banner) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearImage('banner')"><inf-icon name="trash" [size]="14" /> Remove</button> }
+                          </div>
+                          <span class="cf-hint">PNG, JPG, SVG or WebP, up to 1 MB.</span>
+                        }
+                      </div>
+                    </div>
+
+                    <div class="brand-grid">
+                      <!-- How this company's documents will start -->
+                      <div class="brand-preview-wrap">
+                        <span class="cf-label">Document header preview</span>
+                        <div class="brand-preview" [style.--brand]="d.branding.color">
+                          <div class="bp-banner" [class.has-img]="!!d.branding.banner" [style.background-image]="d.branding.banner ? 'url(' + d.branding.banner + ')' : null"></div>
+                          <div class="bp-body">
+                            <div class="bp-logo">
+                              @if (d.branding.logo) { <img [src]="d.branding.logo" alt="" /> } @else { <span>{{ d.id || '—' }}</span> }
+                            </div>
+                            <div class="bp-text">
+                              <strong>{{ d.branding.documentName || d.name || 'Company name' }}</strong>
+                              <span>Tax invoice · INV-000123</span>
+                            </div>
+                          </div>
+                          <div class="bp-footer">{{ d.branding.footer || 'Document footer' }}</div>
+                        </div>
                       </div>
                       <div class="fgroup">
                         <div class="cfield field">

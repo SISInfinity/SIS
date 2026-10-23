@@ -42,7 +42,12 @@ const ERROR_SECTION: Record<string, SectionId> = {
 };
 const MOD = 'system-administration';
 const PAGE = 'companies';
-const MAX_LOGO_BYTES = 300 * 1024;
+/** Upload limits per image. The banner is a wide strip used on document headers and the company profile. */
+const IMAGE_RULES = {
+  logo: { label: 'logo', maxBytes: 300 * 1024, maxText: '300 KB' },
+  banner: { label: 'banner', maxBytes: 1024 * 1024, maxText: '1 MB' },
+} as const;
+export type BrandImage = keyof typeof IMAGE_RULES;
 
 /**
  * Company (legal entity) — list and details, with creation rules:
@@ -64,7 +69,7 @@ export class CompanyPage {
   readonly recordId = input<string | undefined>();
 
   private data = inject(DataService);
-  private companies = inject(CompanyService);
+  protected companies = inject(CompanyService);
   private router = inject(Router);
   private toast = inject(ToastService);
   private titleSvc = inject(Title);
@@ -217,7 +222,7 @@ export class CompanyPage {
       bank: d.bankAccounts.some((b) => b.bank.trim() && (b.iban || b.accountNumber)),
       trade: !!(d.customsCode.trim() || d.portOfEntry.trim()),
       sequences: d.numberSequences.length > 0,
-      branding: !!(d.branding.logo || d.branding.footer.trim()),
+      branding: !!(d.branding.logo || d.branding.banner || d.branding.footer.trim()),
     };
     return SECTIONS.map((s) => ({ ...s, done: done[s.id] }));
   });
@@ -368,7 +373,7 @@ export class CompanyPage {
       case 'bank': return bank ? [`${bank.bank} …${(bank.iban || bank.accountNumber).replace(/\s/g, '').slice(-4)}`, `${d.bankAccounts.length} account${d.bankAccounts.length === 1 ? '' : 's'}`] : ['Not added yet'];
       case 'trade': return [d.customsCode ? `Customs ${d.customsCode}` : '', d.portOfEntry].filter(Boolean).concat(d.customsCode || d.portOfEntry ? [] : ['Not set']);
       case 'sequences': return d.numberSequences.length ? [`${d.numberSequences.length} sequences`, d.numberSequences[0].format] : ['Using defaults when created'];
-      case 'branding': return [d.branding.logo ? 'Logo added' : 'No logo', d.branding.documentName].filter(Boolean);
+      case 'branding': return [d.branding.logo ? 'Logo added' : 'No logo', d.branding.banner ? 'Banner added' : 'No banner', d.branding.documentName].filter(Boolean);
     }
   }
 
@@ -411,17 +416,42 @@ export class CompanyPage {
   setPrimaryBank(i: number) { this.draft()!.bankAccounts.forEach((b, j) => (b.primary = i === j)); this.changed(); }
 
   /* ---------------- branding ---------------- */
-  pickLogo(input: HTMLInputElement) {
+  /** Which image box a file is being dragged over, for the drop highlight. */
+  protected dropTarget = signal<BrandImage | null>(null);
+
+  pickImage(kind: BrandImage, input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (file) this.readImage(kind, file);
+  }
+  dropImage(kind: BrandImage, e: DragEvent) {
+    e.preventDefault();
+    this.dropTarget.set(null);
+    const file = e.dataTransfer?.files?.[0];
+    if (file && this.editing()) this.readImage(kind, file);
+  }
+  dragOver(kind: BrandImage, e: DragEvent) {
+    if (!this.editing()) return;
+    e.preventDefault();
+    this.dropTarget.set(kind);
+  }
+  clearImage(kind: BrandImage) { this.draft()!.branding[kind] = ''; this.changed(); }
+
+  private readImage(kind: BrandImage, file: File) {
+    const rule = IMAGE_RULES[kind];
     if (!/^image\/(png|jpeg|svg\+xml|webp)$/.test(file.type)) { this.toast.show('Choose a PNG, JPG, SVG or WebP image.', 'danger'); return; }
-    if (file.size > MAX_LOGO_BYTES) { this.toast.show('The logo must be 300 KB or smaller.', 'danger'); return; }
+    if (file.size > rule.maxBytes) { this.toast.show(`The ${rule.label} must be ${rule.maxText} or smaller.`, 'danger'); return; }
     const reader = new FileReader();
-    reader.onload = () => { this.draft()!.branding.logo = String(reader.result); this.changed(); };
+    reader.onload = () => {
+      const d = this.draft();
+      if (!d) return;
+      d.branding[kind] = String(reader.result);
+      this.changed();
+      this.toast.show(`${kind === 'logo' ? 'Logo' : 'Banner'} added. Save to keep it.`, 'success');
+    };
+    reader.onerror = () => this.toast.show(`The ${rule.label} couldn't be read. Try another file.`, 'danger');
     reader.readAsDataURL(file);
   }
-  clearLogo() { this.draft()!.branding.logo = ''; this.changed(); }
 
   changed() { this.tick.update((t) => t + 1); this.draft.set({ ...this.draft()! }); }
 
