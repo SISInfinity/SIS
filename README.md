@@ -111,12 +111,12 @@ Product management (a page can also name a sub-menu in `subgroup`, shown as a th
 | Menu | Pages |
 |---|---|
 | Products | Products, Matrix Products, Released Products, Products by category |
-| Bills of materials and formulas | Bills of materials, Formulas |
-| Reports | Bill of materials lines, Bill of materials where-used |
+| Manufacturing | BOM mapping, Finish Goods, Raw materials, Operations, Product vs Operations |
+| Reports | Products report |
 | Categories | Category, Category hierarchies |
 | Setup | Product management configuration, Product relationship types, Product lifecycle state |
 | Setup > Dimension | Product dimension, Storage dimension, Tracking dimension |
-| Setup > Matrix type | Sizes, Size groups, Colors, Color groups, Styles, Style groups |
+| Setup > Matrix type | Colors, Sizes, Type |
 
 ## Keyboard
 

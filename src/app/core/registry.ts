@@ -602,8 +602,8 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: 'product-management', name: 'Product management', icon: 'tag',
-    summary: 'Products, variants, bills of materials, formulas, dimensions, categories and product setup.',
-    menus: ['Products', 'Bills of materials and formulas', 'Reports', 'Categories', 'Setup'],
+    summary: 'Products, variants, manufacturing structure, categories, dimensions and product setup.',
+    menus: ['Products', 'Manufacturing', 'Reports', 'Categories', 'Setup'],
     pages: [
       /* ---------------- Products ---------------- */
       {
@@ -646,40 +646,63 @@ export const MODULES: ModuleDef[] = [
         ],
       },
 
-      /* ---------------- Bills of materials and formulas ---------------- */
+      /* ---------------- Manufacturing ---------------- */
       {
-        id: 'boms', name: 'Bills of materials', noun: 'bill of materials', group: 'Bills of materials and formulas', icon: 'layers', count: 40, titleKey: 'product',
+        id: 'bom-mapping', name: 'BOM mapping', noun: 'BOM mapping', group: 'Manufacturing', icon: 'layers', count: 40, titleKey: 'product',
         columns: [
-          id('BOM-', 'BOM'), txt('product', 'Product', 'items', { width: 210 }), pat('version', 'Version', 'V#', { width: 90 }), num('lines', 'Component lines', 2, 36),
+          id('BOM-', 'BOM'), txt('product', 'Finished good', 'items', { width: 210 }), pat('version', 'Version', 'V#', { width: 90 }),
+          list('site', 'Site', ['Dubai', 'Jebel Ali', 'Sharjah', 'Riyadh'], { width: 110 }), num('lines', 'Components', 2, 36),
           dt('from', 'Valid from', -500, 0), status(['Approved', 'Draft', 'Inactive'], [7, 2, 1]),
         ],
       },
       {
-        id: 'formulas', name: 'Formulas', noun: 'formula', group: 'Bills of materials and formulas', icon: 'flask', count: 16, titleKey: 'product',
+        id: 'finished-goods', name: 'Finish Goods', noun: 'finished good', group: 'Manufacturing', icon: 'boxes', count: 24, titleKey: 'name',
         columns: [
-          id('FRM-', 'Formula'),
-          list('product', 'Product', ['Industrial cleaner 5L', 'Paint base white 20L', 'Adhesive compound', 'Lubricant grease EP2', 'Disinfectant concentrate', 'Concrete admixture'], { width: 210 }),
-          pat('version', 'Version', 'V#', { width: 90 }), num('batch', 'Batch size', 100, 5000), list('unit', 'Unit', ['kg', 'L'], { width: 80 }),
-          num('ingredients', 'Ingredients', 3, 18), dt('from', 'Valid from', -400, 0), status(['Approved', 'Draft', 'Inactive'], [6, 2, 1]),
+          id('FG-', 'Item number', { gen: { k: 'seq', prefix: 'FG-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
+          txt('category', 'Category', 'categories', { width: 160 }), pat('bom', 'Active BOM', 'BOM-0010##', { width: 130 }),
+          list('unit', 'Unit', ['pcs', 'box', 'set', 'kg'], { width: 80 }), money('cost', 'Standard cost', 5, 3800),
+          status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
+        ],
+        derive: (r, _rng, i) => { r['name'] = ITEM_NAMES[i % ITEM_NAMES.length]; },
+      },
+      {
+        id: 'raw-materials', name: 'Raw materials', noun: 'raw material', group: 'Manufacturing', icon: 'database', count: 30, titleKey: 'name',
+        columns: [
+          id('RM-', 'Item number', { gen: { k: 'seq', prefix: 'RM-', start: 20010 } }),
+          cyc('name', 'Material', ['Steel sheet 2mm', 'Aluminium profile', 'Copper wire 1.5mm', 'PVC granules', 'Cotton fabric', 'Polyester thread', 'Cardboard carton', 'Stretch film', 'Epoxy resin', 'Titanium dioxide', 'Industrial adhesive', 'Rubber gasket', 'Hex bolt M8', 'Paint base white', 'Glass panel 6mm'], { width: 200, required: true }),
+          list('unit', 'Unit', ['kg', 'm', 'pcs', 'L', 'roll'], { width: 80 }), txt('vendor', 'Main vendor', 'vendors', { width: 190 }),
+          num('onHand', 'On hand', 0, 4800), num('reorder', 'Reorder point', 50, 900), money('cost', 'Unit cost', 1, 220),
+          status(['Active', 'Blocked', 'Discontinued'], [8, 1, 1]),
+        ],
+      },
+      {
+        id: 'operations', name: 'Operations', noun: 'operation', group: 'Manufacturing', icon: 'settings', count: 14, titleKey: 'name',
+        columns: [
+          id('OPR-', 'Operation', { gen: { k: 'seq', prefix: 'OPR-', start: 10, pad: 4 } }),
+          cyc('name', 'Name', ['Cutting', 'Bending', 'Welding', 'Machining', 'Assembly', 'Painting', 'Curing', 'Mixing', 'Filling', 'Sewing', 'Quality inspection', 'Labelling', 'Packing', 'Palletising'], { width: 180, required: true }),
+          txt('workCenter', 'Work center', 'workCenters', { width: 170 }), num('setup', 'Setup time (min)', 5, 60), num('run', 'Run time (min)', 1, 45),
+          status(['Active', 'Inactive'], [9, 1]),
+        ],
+      },
+      {
+        id: 'product-operations', name: 'Product vs Operations', noun: 'product operation', group: 'Manufacturing', icon: 'mapping', count: 60, titleKey: 'product',
+        columns: [
+          id('PO-', 'Route line'), txt('product', 'Product', 'items', { width: 210 }), num('seq', 'Sequence', 10, 90, { width: 100 }),
+          list('operation', 'Operation', ['Cutting', 'Welding', 'Machining', 'Assembly', 'Painting', 'Quality inspection', 'Packing'], { width: 160 }),
+          txt('workCenter', 'Work center', 'workCenters', { width: 170 }), num('run', 'Run time (min)', 1, 45), status(['Approved', 'Draft'], [8, 2]),
         ],
       },
 
       /* ---------------- Reports ---------------- */
       {
-        id: 'bom-lines', name: 'Bill of materials lines', noun: 'BOM line', group: 'Reports', icon: 'log', count: 120, titleKey: 'component',
+        id: 'products-report', name: 'Products report', noun: 'product', group: 'Reports', icon: 'inquiry', count: 40, titleKey: 'name',
         columns: [
-          id('BOML-', 'Line'), pat('bom', 'BOM', 'BOM-0010##', { width: 130 }), num('lineNo', 'Line number', 1, 30, { width: 100 }),
-          txt('component', 'Component', 'items', { width: 210 }), num('qty', 'Quantity', 1, 40), list('unit', 'Unit', ['pcs', 'm', 'kg', 'roll'], { width: 80 }),
-          list('lineType', 'Line type', ['Item', 'Phantom', 'Pegged supply', 'Vendor'], { width: 130 }), status(['Approved', 'Draft'], [8, 2]),
+          id('ITM-', 'Item number', { gen: { k: 'seq', prefix: 'ITM-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220 }),
+          txt('category', 'Category', 'categories', { width: 160 }), list('type', 'Product type', ['Item', 'Service'], { width: 110 }),
+          list('lifecycle', 'Lifecycle state', ['Active', 'Phase-out', 'Prototype'], { width: 140 }), num('onHand', 'On hand', 0, 2400),
+          money('price', 'Base price', 2, 4200), status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
         ],
-      },
-      {
-        id: 'bom-where-used', name: 'Bill of materials where-used', noun: 'where-used entry', group: 'Reports', icon: 'mapping', count: 60, titleKey: 'component',
-        columns: [
-          id('WU-', 'Reference'), txt('component', 'Component', 'items', { width: 200 }), pat('bom', 'Used in BOM', 'BOM-0010##', { width: 130 }),
-          txt('parent', 'Parent product', 'items', { width: 200 }), num('qty', 'Quantity per', 1, 24), dt('from', 'Valid from', -500, 0),
-          status(['Approved', 'Draft', 'Inactive'], [7, 2, 1]),
-        ],
+        derive: (r, _rng, i) => { r['name'] = ITEM_NAMES[i % ITEM_NAMES.length]; },
       },
 
       /* ---------------- Categories ---------------- */
@@ -761,24 +784,6 @@ export const MODULES: ModuleDef[] = [
 
       /* ---------------- Setup > Matrix type ---------------- */
       {
-        id: 'sizes', name: 'Sizes', noun: 'size', group: 'Setup', subgroup: 'Matrix type', icon: 'ruler', count: 12, titleKey: 'name',
-        columns: [
-          id('SZ-', 'Size', { gen: { k: 'seq', prefix: 'SZ-', start: 1, pad: 3 } }),
-          cyc('name', 'Size', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '40', '42', '44', '46', '48'], { width: 100, required: true }),
-          cyc('description', 'Description', ['Extra small', 'Small', 'Medium', 'Large', 'Extra large', 'Double extra large', 'EU 38', 'EU 40', 'EU 42', 'EU 44', 'EU 46', 'EU 48'], { width: 180 }),
-          cyc('group', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU'], { width: 150 }),
-          status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
-        id: 'size-groups', name: 'Size groups', noun: 'size group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
-        columns: [
-          id('SZG-', 'Size group', { gen: { k: 'seq', prefix: 'SZG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Apparel letters', 'Footwear EU', 'Trousers waist', 'Glove sizes'], { width: 180, required: true }),
-          cyc('sizes', 'Sizes', ['XS, S, M, L, XL, XXL', '38 – 48', '28 – 42', 'S, M, L, XL'], { width: 200 }), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-      {
         id: 'colors', name: 'Colors', noun: 'color', group: 'Setup', subgroup: 'Matrix type', icon: 'palette', count: 10, titleKey: 'name',
         columns: [
           id('CLR-', 'Color', { gen: { k: 'seq', prefix: 'CLR-', start: 1, pad: 3 } }),
@@ -789,44 +794,37 @@ export const MODULES: ModuleDef[] = [
         ],
       },
       {
-        id: 'color-groups', name: 'Color groups', noun: 'color group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 4, titleKey: 'name',
+        id: 'sizes', name: 'Sizes', noun: 'size', group: 'Setup', subgroup: 'Matrix type', icon: 'ruler', count: 12, titleKey: 'name',
         columns: [
-          id('CLG-', 'Color group', { gen: { k: 'seq', prefix: 'CLG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Core colors', 'Hi-vis colors', 'Corporate colors', 'Seasonal colors'], { width: 180, required: true }),
-          cyc('colors', 'Colors', ['Black, White, Red, Grey, Khaki', 'Hi-vis yellow, Hi-vis orange', 'Navy, Green, Royal blue', 'Assigned each season'], { width: 240 }),
+          id('SZ-', 'Size', { gen: { k: 'seq', prefix: 'SZ-', start: 1, pad: 3 } }),
+          cyc('name', 'Size', ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '40', '42', '44', '46', '48'], { width: 100, required: true }),
+          cyc('description', 'Description', ['Extra small', 'Small', 'Medium', 'Large', 'Extra large', 'Double extra large', 'EU 38', 'EU 40', 'EU 42', 'EU 44', 'EU 46', 'EU 48'], { width: 180 }),
+          cyc('group', 'Size group', ['Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Apparel letters', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU', 'Footwear EU'], { width: 150 }),
           status(['Active', 'Inactive'], [1, 0]),
         ],
       },
       {
-        id: 'styles', name: 'Styles', noun: 'style', group: 'Setup', subgroup: 'Matrix type', icon: 'designer', count: 6, titleKey: 'name',
+        id: 'matrix-types', name: 'Type', noun: 'type', group: 'Setup', subgroup: 'Matrix type', icon: 'designer', count: 6, titleKey: 'name',
         columns: [
-          id('STY-', 'Style', { gen: { k: 'seq', prefix: 'STY-', start: 1, pad: 3 } }),
+          id('TYP-', 'Type', { gen: { k: 'seq', prefix: 'TYP-', start: 1, pad: 3 } }),
           cyc('name', 'Name', ['Short sleeve', 'Long sleeve', 'Slim fit', 'Regular fit', 'Reflective', 'Insulated'], { width: 160, required: true }),
-          cyc('group', 'Style group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
+          cyc('description', 'Description', ['Shirt with short sleeves', 'Shirt with long sleeves', 'Close-fitting cut', 'Standard cut', 'With reflective strips', 'Lined for cold conditions'], { width: 220 }),
+          cyc('group', 'Type group', ['Shirt styles', 'Shirt styles', 'Trouser fits', 'Trouser fits', 'Outerwear styles', 'Outerwear styles'], { width: 160 }),
           status(['Active', 'Inactive'], [1, 0]),
         ],
       },
-      {
-        id: 'style-groups', name: 'Style groups', noun: 'style group', group: 'Setup', subgroup: 'Matrix type', icon: 'layers', count: 3, titleKey: 'name',
-        columns: [
-          id('STG-', 'Style group', { gen: { k: 'seq', prefix: 'STG-', start: 1, pad: 3 } }),
-          cyc('name', 'Name', ['Shirt styles', 'Trouser fits', 'Outerwear styles'], { width: 180, required: true }),
-          cyc('styles', 'Styles', ['Short sleeve, Long sleeve', 'Slim fit, Regular fit', 'Reflective, Insulated'], { width: 220 }), status(['Active', 'Inactive'], [1, 0]),
-        ],
-      },
-
     ],
     workspace: {
       name: 'Product information',
       kpis: [
         { label: 'Active products', page: 'released-products', agg: 'count', where: { field: 'status', in: ['Active'] }, fmt: 'number' },
         { label: 'Products in draft', page: 'released-products', agg: 'count', where: { field: 'status', in: ['Draft'] }, fmt: 'number', goodWhen: 'down' },
-        { label: 'Approved BOMs', page: 'boms', agg: 'count', where: { field: 'status', in: ['Approved'] }, fmt: 'number' },
+        { label: 'Approved BOMs', page: 'bom-mapping', agg: 'count', where: { field: 'status', in: ['Approved'] }, fmt: 'number' },
         { label: 'Product variants', page: 'matrix-products', agg: 'sum', field: 'variants', fmt: 'number' },
       ],
-      trend: { page: 'boms', date: 'from', value: 'lines', label: 'BOM component lines' },
-      breakdown: { page: 'boms', field: 'status', label: 'BOMs by status' },
-      actions: { page: 'boms', field: 'status', in: ['Draft'], label: 'BOMs awaiting approval' },
+      trend: { page: 'bom-mapping', date: 'from', value: 'lines', label: 'BOM components' },
+      breakdown: { page: 'bom-mapping', field: 'status', label: 'BOMs by status' },
+      actions: { page: 'bom-mapping', field: 'status', in: ['Draft'], label: 'BOMs awaiting approval' },
     },
   },
   {
