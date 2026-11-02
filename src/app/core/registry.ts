@@ -608,6 +608,13 @@ export const MODULES: ModuleDef[] = [
       /* ---------------- Products ---------------- */
       {
         id: 'products', name: 'Products', noun: 'product', group: 'Products', icon: 'boxes', count: 18, titleKey: 'name',
+        advancedGrid: true,
+        related: [
+          { title: 'Released to companies', page: 'released-products', key: 'name', match: 'name', omit: ['name'] },
+          { title: 'Category assignments', page: 'products-by-category', key: 'product', match: 'name', omit: ['product'] },
+          { title: 'Bills of materials', page: 'bom-mapping', key: 'product', match: 'name', omit: ['product'] },
+          { title: 'Operations', page: 'product-operations', key: 'product', match: 'name', omit: ['product'] },
+        ],
         columns: [
           id('P-', 'Product number', { gen: { k: 'seq', prefix: 'P-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
           list('type', 'Product type', ['Item', 'Service'], { width: 110 }), list('subtype', 'Product subtype', ['Product', 'Product master'], { width: 140 }),
@@ -618,6 +625,7 @@ export const MODULES: ModuleDef[] = [
       },
       {
         id: 'matrix-products', name: 'Matrix Products', noun: 'matrix product', group: 'Products', icon: 'grid', count: 10, titleKey: 'name',
+        advancedGrid: true,
         columns: [
           id('PM-', 'Product master', { gen: { k: 'seq', prefix: 'PM-', start: 2001, pad: 5 } }),
           cyc('name', 'Product name', ['Work polo shirt', 'Safety coverall', 'Hi-vis vest', 'Safety boots', 'Cotton T-shirt', 'Chef jacket', 'Uniform trousers', 'Rain jacket', 'Fleece pullover', 'Industrial gloves'], { width: 200, required: true }),
@@ -629,6 +637,12 @@ export const MODULES: ModuleDef[] = [
       },
       {
         id: 'released-products', name: 'Released Products', noun: 'released product', group: 'Products', icon: 'check', count: 18, titleKey: 'name',
+        advancedGrid: true,
+        related: [
+          { title: 'Category assignments', page: 'products-by-category', key: 'product', match: 'name', omit: ['product'] },
+          { title: 'Bills of materials', page: 'bom-mapping', key: 'product', match: 'name', omit: ['product'] },
+          { title: 'Operations', page: 'product-operations', key: 'product', match: 'name', omit: ['product'] },
+        ],
         columns: [
           id('ITM-', 'Item number', { gen: { k: 'seq', prefix: 'ITM-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
           list('company', 'Company', ['AE01', 'AE02', 'SA01', 'OM01'], { width: 100 }), txt('category', 'Category', 'categories', { width: 160 }),

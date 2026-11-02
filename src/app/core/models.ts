@@ -62,8 +62,22 @@ export interface PageDef {
   count: number;
   /** Column that names a record in titles, search results and breadcrumbs. */
   titleKey: string;
+  /** List uses the advanced grid: column header menus to sort, filter and group, filter chips, totals, frozen first column. */
+  advancedGrid?: boolean;
+  /** Related grids shown on the record page, e.g. a product's released companies or BOM lines. */
+  related?: readonly RelatedGrid[];
   /** Post-processing hook to keep generated fields consistent (due dates, values, overdue status). */
   derive?: (row: Row, rng: () => number, i: number) => void;
+}
+
+/** Rows from another page that belong to this record: `page` rows whose `key` equals this record's `match` field. */
+export interface RelatedGrid {
+  title: string;
+  page: string;
+  key: string;
+  match: string;
+  /** Columns of the related page to leave out (usually the one that repeats this record). */
+  omit?: readonly string[];
 }
 
 export interface KpiDef {

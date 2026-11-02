@@ -1,11 +1,19 @@
 <div class="grid-toolbar">
-  <label class="field-search">
-    <inf-icon name="filter" [size]="15" />
-    <input type="search" [value]="query()" (input)="query.set($any($event.target).value)"
-      [placeholder]="'Filter ' + noun() + 's'" aria-label="Filter records" />
-  </label>
+  <div class="quick-filter" [class.has-col]="advanced()">
+    <label class="field-search">
+      <inf-icon name="filter" [size]="15" />
+      <input type="search" [value]="query()" (input)="query.set($any($event.target).value)"
+        [placeholder]="'Filter ' + noun() + 's'" aria-label="Filter records" />
+    </label>
+    @if (advanced()) {
+      <select class="qf-col" [value]="queryCol()" (change)="queryCol.set($any($event.target).value)" aria-label="Column to filter">
+        <option value="">All columns</option>
+        @for (c of visibleCols(); track c.key) { <option [value]="c.key">{{ c.label }}</option> }
+      </select>
+    }
+  </div>
 
-  @if (statusCounts().length) {
+  @if (statusCounts().length && !embedded()) {
     <div class="seg" role="radiogroup" aria-label="Status filter">
       <button type="button" role="radio" [attr.aria-checked]="!statusFilter()" [class.on]="!statusFilter()" (click)="statusFilter.set('')">
         All <span class="seg-count">{{ rows().length }}</span>
@@ -25,13 +33,13 @@
     }
     <ng-content select="[gridActions]" />
     <div class="menu-anchor">
-      <button type="button" class="icon-btn" title="Choose columns" aria-label="Choose columns" [attr.aria-expanded]="columnsMenu()" (click)="columnsMenu.set(!columnsMenu())">
+      <button type="button" class="icon-btn" title="Choose columns" aria-label="Choose columns" [attr.aria-expanded]="columnsMenu()" (click)="columnsMenu.set(!columnsMenu()); optionsMenu.set(false)">
         <inf-icon name="columns" [size]="16" />
       </button>
       @if (columnsMenu()) {
         <div class="menu glass" role="menu" (keydown.escape)="columnsMenu.set(false)">
           <div class="menu-title">Columns</div>
-          @for (c of columns(); track c.key) {
+          @for (c of orderedCols(); track c.key) {
             <label class="menu-check">
               <input type="checkbox" [checked]="!hidden().has(c.key)" (change)="toggleColumn(c)" /> {{ c.label }}
             </label>
@@ -40,18 +48,64 @@
         <div class="menu-scrim" (click)="columnsMenu.set(false)"></div>
       }
     </div>
-    <button type="button" class="icon-btn" [title]="density() === 'compact' ? 'Comfortable rows' : 'Compact rows'" aria-label="Toggle row density"
-      (click)="density.set(density() === 'compact' ? 'comfortable' : 'compact')">
-      <inf-icon name="density" [size]="16" />
-    </button>
-    <button type="button" class="icon-btn" title="Export to CSV" aria-label="Export to CSV" (click)="exportCsv()" [disabled]="loading()">
-      <inf-icon name="download" [size]="16" />
-    </button>
+    @if (advanced()) {
+      <div class="menu-anchor">
+        <button type="button" class="icon-btn" title="Grid options" aria-label="Grid options" [attr.aria-expanded]="optionsMenu()" (click)="optionsMenu.set(!optionsMenu()); columnsMenu.set(false)">
+          <inf-icon name="sliders" [size]="16" />
+        </button>
+        @if (optionsMenu()) {
+          <div class="menu glass grid-options" role="menu" (keydown.escape)="optionsMenu.set(false)">
+            <div class="menu-title">Grid options</div>
+            <label class="menu-check"><input type="checkbox" [checked]="showTotals()" (change)="setTotals($any($event.target).checked)" /> Show totals</label>
+            <label class="menu-check"><input type="checkbox" [checked]="frozen()" (change)="setFrozen($any($event.target).checked)" /> Freeze first column</label>
+            <label class="go-field">
+              <span>Group by</span>
+              <select [value]="groupKey()" (change)="groupBy($any($event.target).value)">
+                <option value="">No grouping</option>
+                @for (c of visibleCols(); track c.key) { @if (c.type !== 'id') { <option [value]="c.key">{{ c.label }}</option> } }
+              </select>
+            </label>
+            @if (groupKey()) {
+              <div class="go-row">
+                <button type="button" class="btn btn-ghost btn-sm" (click)="collapseAll(false)">Expand groups</button>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="collapseAll(true)">Collapse groups</button>
+              </div>
+            }
+            <div class="menu-sep"></div>
+            <button type="button" class="menu-item" (click)="resetLayout()"><inf-icon name="refresh" [size]="15" /> Reset grid layout</button>
+          </div>
+          <div class="menu-scrim" (click)="optionsMenu.set(false)"></div>
+        }
+      </div>
+    }
+    @if (!embedded()) {
+      <button type="button" class="icon-btn" [title]="density() === 'compact' ? 'Comfortable rows' : 'Compact rows'" aria-label="Toggle row density"
+        (click)="density.set(density() === 'compact' ? 'comfortable' : 'compact')">
+        <inf-icon name="density" [size]="16" />
+      </button>
+      <button type="button" class="icon-btn" title="Export to CSV" aria-label="Export to CSV" (click)="exportCsv()" [disabled]="loading()">
+        <inf-icon name="download" [size]="16" />
+      </button>
+    }
   </div>
 </div>
 
+@if (advanced() && (filterChips().length || groupKey())) {
+  <div class="filter-chips" aria-label="Active filters">
+    @if (groupCol(); as gc) {
+      <span class="fchip fchip-group"><inf-icon name="layers" [size]="13" /><span>Grouped by <strong>{{ gc.label }}</strong></span>
+        <button type="button" (click)="groupBy('')" [attr.aria-label]="'Stop grouping by ' + gc.label"><inf-icon name="x" [size]="12" /></button></span>
+    }
+    @for (f of filterChips(); track f.key) {
+      <span class="fchip"><span><strong>{{ f.label }}</strong> {{ f.text }}</span>
+        <button type="button" (click)="clearFilter(f.key)" [attr.aria-label]="'Remove filter on ' + f.label"><inf-icon name="x" [size]="12" /></button></span>
+    }
+    @if (filterChips().length) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearAllFilters()">Clear filters</button> }
+  </div>
+}
+
 <div class="grid-scroll" #body [class.dense]="density() === 'compact'">
-  <table class="grid" role="grid" tabindex="0" [attr.aria-rowcount]="filtered().length + 1" [attr.aria-busy]="loading()"
+  <table class="grid" role="grid" tabindex="0" [class.frozen]="advanced() && frozen()" [attr.aria-rowcount]="filtered().length + 1" [attr.aria-busy]="loading()"
     (keydown)="onKey($event)" [attr.aria-label]="noun() + ' list'">
     <colgroup>
       <col style="width: 44px" />
@@ -63,11 +117,16 @@
         <th class="col-check">
           <input type="checkbox" aria-label="Select all on this page" [checked]="allOnPageSelected()" [indeterminate]="someSelected()" (change)="toggleAll()" [disabled]="loading()" />
         </th>
-        @for (c of visibleCols(); track c.key) {
-          <th [class.num]="numeric(c.type)" [attr.aria-sort]="ariaSort(c)">
-            <button type="button" class="th-btn" (click)="sortBy(c)">
+        @for (c of visibleCols(); track c.key; let first = $first) {
+          <th [class.num]="numeric(c.type)" [class.c-first]="first" [attr.aria-sort]="ariaSort(c)" [attr.data-col]="c.key"
+            [class.filtered]="filterKeys().has(c.key)" [class.drop-target]="dragKey() && dragKey() !== c.key"
+            [attr.draggable]="advanced() ? 'true' : null" (dragstart)="dragStart($event, c)" (dragover)="dragOver($event)" (drop)="drop($event, c)" (dragend)="dragKey.set('')">
+            <button type="button" class="th-btn" (click)="headClick($event, c)" [attr.aria-haspopup]="advanced() ? 'menu' : null"
+              [attr.aria-expanded]="advanced() ? headMenu()?.col?.key === c.key : null" [attr.title]="advanced() ? 'Sort, filter or group by ' + c.label : null">
               <span>{{ c.label }}</span>
+              @if (filterKeys().has(c.key)) { <inf-icon class="th-filter" name="filter" [size]="11" /> }
               @if (sortKey() === c.key) { <inf-icon [name]="sortDir() === 1 ? 'arrow-up' : 'arrow-down'" [size]="12" /> }
+              @if (advanced()) { <inf-icon class="th-caret" name="chevron-down" [size]="12" /> }
             </button>
             <span class="col-resize" role="separator" tabindex="0" aria-orientation="vertical" [attr.aria-label]="'Resize ' + c.label"
               (pointerdown)="startResize($event, c)" (keydown)="resizeKey($event, c)"></span>
@@ -86,35 +145,49 @@
           </tr>
         }
       } @else {
-        @for (r of pageRows(); track r._id; let i = $index) {
-          <tr [attr.data-row]="i" [class.active]="i === active()" [class.selected]="selected().has(r._id)" [attr.aria-selected]="selected().has(r._id)"
-            (click)="active.set(i)" (dblclick)="open.emit(r)">
-            <td class="col-check">
-              <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event)" />
-            </td>
-            @for (c of visibleCols(); track c.key; let first = $first) {
-              <td [class.num]="numeric(c.type)" [class.neg]="c.type === 'money' && $any(r[c.key]) < 0">
-                @if (first) {
-                  <button type="button" class="cell-link" tabindex="-1" (click)="open.emit(r)">{{ r[c.key] }}</button>
-                } @else if (c.type === 'status') {
-                  <inf-status [value]="r[c.key]" />
-                } @else {
-                  {{ fmt(r[c.key], c.type) }}
-                }
+        @for (it of pageItems(); track it.kind === 'row' ? it.row._id : 'g:' + it.key) {
+          @if (it.kind === 'group') {
+            <tr class="group-row">
+              <td [attr.colspan]="visibleCols().length + 2">
+                <button type="button" class="group-btn" (click)="toggleGroup(it.key)" [attr.aria-expanded]="!it.collapsed">
+                  <inf-icon [name]="it.collapsed ? 'chevron-right' : 'chevron-down'" [size]="14" />
+                  <span class="group-label">{{ groupCol()?.label }}: <strong>{{ groupCol()?.type === 'date' && it.key ? fmt(it.label, 'date') : it.label }}</strong></span>
+                  <span class="group-count">{{ it.count }}</span>
+                  @for (s of visibleCols(); track s.key) { @if (it.sums[s.key] !== undefined) { <span class="group-sum">{{ s.label }} {{ fmt(it.sums[s.key], 'money') }}</span> } }
+                </button>
               </td>
-            }
-            <td></td>
-          </tr>
+            </tr>
+          } @else {
+            @let r = it.row;
+            <tr [attr.data-row]="it.ri" [class.active]="it.ri === active()" [class.selected]="selected().has(r._id)" [attr.aria-selected]="selected().has(r._id)"
+              (click)="active.set(it.ri)" (dblclick)="open.emit(r)">
+              <td class="col-check">
+                <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event)" />
+              </td>
+              @for (c of visibleCols(); track c.key; let first = $first) {
+                <td [class.num]="numeric(c.type)" [class.c-first]="first" [class.neg]="c.type === 'money' && $any(r[c.key]) < 0">
+                  @if (first) {
+                    <button type="button" class="cell-link" tabindex="-1" (click)="open.emit(r)">{{ c.type === 'id' || c.type === 'text' ? r[c.key] : fmt(r[c.key], c.type) }}</button>
+                  } @else if (c.type === 'status') {
+                    <inf-status [value]="r[c.key]" />
+                  } @else {
+                    {{ fmt(r[c.key], c.type) }}
+                  }
+                </td>
+              }
+              <td></td>
+            </tr>
+          }
         } @empty {
           <tr class="empty-row">
             <td [attr.colspan]="visibleCols().length + 2">
               <div class="empty">
                 <inf-icon name="search" [size]="22" />
-                @if (query() || statusFilter()) {
+                @if (query() || statusFilter() || filters().length) {
                   <p><strong>No {{ noun() }}s match these filters.</strong></p>
-                  <button type="button" class="btn btn-ghost btn-sm" (click)="query.set(''); statusFilter.set('')">Clear filters</button>
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="clearAllFilters()">Clear filters</button>
                 } @else {
-                  <p><strong>No {{ noun() }}s yet.</strong> Create the first one to get started.</p>
+                  <p><strong>No {{ noun() }}s yet.</strong>@if (!embedded()) { Create the first one to get started.}</p>
                 }
               </div>
             </td>
@@ -127,9 +200,9 @@
         <tr>
           <td class="col-check"></td>
           @for (c of visibleCols(); track c.key; let first = $first) {
-            <td [class.num]="numeric(c.type)">
-              @if (first) { <span class="total-label">Total</span> }
-              @else if (totals()[c.key] !== undefined) { {{ fmt(totals()[c.key], 'money') }} }
+            <td [class.num]="numeric(c.type)" [class.c-first]="first">
+              @if (first) { <span class="total-label">@if (advanced()) {{{ filtered().length.toLocaleString() }} {{ filtered().length === 1 ? 'record' : 'records' }}} @else {Total}</span> }
+              @else if (totals()[c.key] !== undefined) { {{ fmt(totals()[c.key], c.type === 'money' ? 'money' : 'number') }} }
             </td>
           }
           <td></td>
@@ -141,15 +214,78 @@
 
 <div class="grid-footer">
   <span class="muted">{{ rangeLabel() }}</span>
-  <span class="kbd-hint muted"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Space</kbd> Select</span><span><kbd>Enter</kbd> Open</span></span>
+  @if (!embedded()) {
+    <span class="kbd-hint muted"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Space</kbd> Select</span><span><kbd>Enter</kbd> Open</span></span>
+  }
   <div class="pager">
-    <label class="muted">Rows
-      <select [value]="pageSize()" (change)="pageSize.set(+$any($event.target).value); setPage(0)" aria-label="Rows per page">
-        <option value="25">25</option><option value="50">50</option><option value="100">100</option>
-      </select>
-    </label>
+    @if (!embedded()) {
+      <label class="muted">Rows
+        <select [value]="pageSize()" (change)="pageSize.set(+$any($event.target).value); setPage(0)" aria-label="Rows per page">
+          <option value="25">25</option><option value="50">50</option><option value="100">100</option>
+        </select>
+      </label>
+    }
     <button type="button" class="icon-btn" aria-label="Previous page" [disabled]="page() === 0" (click)="setPage(page() - 1)"><inf-icon name="chevron-left" [size]="16" /></button>
     <span class="page-num">{{ page() + 1 }} / {{ pageCount() }}</span>
     <button type="button" class="icon-btn" aria-label="Next page" [disabled]="page() >= pageCount() - 1" (click)="setPage(page() + 1)"><inf-icon name="chevron-right" [size]="16" /></button>
   </div>
 </div>
+
+<!-- Column header menu: sort, filter, group, move, hide -->
+@if (headMenu(); as m) {
+  <div class="menu-scrim" (click)="closeHeadMenu()"></div>
+  <div class="head-menu glass" role="dialog" [attr.aria-label]="m.col.label + ' column'" [style.top.px]="m.top" [style.left.px]="m.left"
+    (keydown.escape)="closeHeadMenu()">
+    <div class="hm-title">{{ m.col.label }}</div>
+    <div class="hm-sort">
+      <button type="button" class="menu-item" [class.on]="sortKey() === m.col.key && sortDir() === 1" (click)="setSort(m.col, 1)">
+        <inf-icon name="arrow-up" [size]="14" /> {{ numeric(m.col.type) ? 'Smallest to largest' : m.col.type === 'date' ? 'Oldest to newest' : 'Sort A to Z' }}</button>
+      <button type="button" class="menu-item" [class.on]="sortKey() === m.col.key && sortDir() === -1" (click)="setSort(m.col, -1)">
+        <inf-icon name="arrow-down" [size]="14" /> {{ numeric(m.col.type) ? 'Largest to smallest' : m.col.type === 'date' ? 'Newest to oldest' : 'Sort Z to A' }}</button>
+    </div>
+    <div class="menu-sep"></div>
+
+    <form class="hm-filter" (submit)="$event.preventDefault(); applyFilter()">
+      <div class="hm-label">Filter</div>
+      @if (isPickColumn(m.col)) {
+        @if (pickValues().length > 6 || pickSearch()) {
+          <input type="search" class="hm-input" placeholder="Find a value" [value]="pickSearch()" (input)="pickSearch.set($any($event.target).value)" aria-label="Find a value" />
+        }
+        <div class="hm-picks">
+          @for (p of pickValues(); track p.value) {
+            <label class="menu-check"><input type="checkbox" [checked]="draftPicks().has(p.value)" (change)="togglePick(p.value)" />
+              <span class="hm-pick-v">{{ p.value || '(blank)' }}</span><span class="hm-pick-n">{{ p.count }}</span></label>
+          } @empty { <p class="muted hm-none">No matching values</p> }
+        </div>
+        <div class="hm-pick-all">
+          <button type="button" class="link-btn" (click)="pickAll(true)">Select all</button>
+          <button type="button" class="link-btn" (click)="pickAll(false)">Clear</button>
+        </div>
+      } @else {
+        <select class="hm-input" [value]="draftOp()" (change)="draftOp.set($any($event.target).value)" aria-label="Condition">
+          @for (o of menuOps(); track o.op) { <option [value]="o.op">{{ o.label }}</option> }
+        </select>
+        <input class="hm-input" [type]="m.col.type === 'date' ? 'date' : numeric(m.col.type) ? 'number' : 'text'" [value]="draftValue()"
+          (input)="draftValue.set($any($event.target).value)" [attr.aria-label]="m.col.label + ' value'" placeholder="Value" />
+        @if (draftOp() === 'between') {
+          <input class="hm-input" [type]="m.col.type === 'date' ? 'date' : 'number'" [value]="draftValue2()"
+            (input)="draftValue2.set($any($event.target).value)" aria-label="And" placeholder="And" />
+        }
+      }
+      <div class="hm-actions">
+        @if (filterKeys().has(m.col.key)) { <button type="button" class="btn btn-ghost btn-sm" (click)="clearFilter(m.col.key)">Clear</button> }
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+      </div>
+    </form>
+
+    <div class="menu-sep"></div>
+    @if (m.col.type !== 'id') {
+      <button type="button" class="menu-item" (click)="groupBy(m.col.key)"><inf-icon name="layers" [size]="14" /> {{ groupKey() === m.col.key ? 'Stop grouping' : 'Group by this column' }}</button>
+    }
+    <div class="hm-row">
+      <button type="button" class="menu-item" [disabled]="!canMove(m.col, -1)" (click)="moveColumn(m.col, -1)"><inf-icon name="chevron-left" [size]="14" /> Move left</button>
+      <button type="button" class="menu-item" [disabled]="!canMove(m.col, 1)" (click)="moveColumn(m.col, 1)">Move right <inf-icon name="chevron-right" [size]="14" /></button>
+    </div>
+    <button type="button" class="menu-item" [disabled]="visibleCols().length <= 2" (click)="hideColumn(m.col)"><inf-icon name="eye-off" [size]="14" /> Hide column</button>
+  </div>
+}

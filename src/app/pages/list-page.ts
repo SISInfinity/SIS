@@ -33,7 +33,7 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
         @if (!canChange()) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
         <div class="card card-flush grid-card">
           <inf-data-grid [gridId]="moduleId() + '/' + pageId()" [columns]="p.columns" [rows]="rows()" [loading]="loading()" [noun]="p.noun"
-            [initialStatus]="status() ?? ''" (open)="open($event)" (selectionChange)="selection.set($event)" />
+            [initialStatus]="status() ?? ''" [advanced]="!!p.advancedGrid" (open)="open($event)" (selectionChange)="selection.set($event)" />
         </div>
       </div>
     } @else {

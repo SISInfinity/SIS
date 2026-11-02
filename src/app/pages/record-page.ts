@@ -6,20 +6,22 @@ import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { fmtCell } from '../core/format';
-import { ColumnDef, Row } from '../core/models';
+import { ColumnDef, PageDef, RelatedGrid, Row } from '../core/models';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
+import { DataGridComponent } from '../shared/data-grid';
 import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
 import { StatusPillComponent } from '../shared/status-pill';
 
 interface Section { name: string; cols: ColumnDef[]; }
+interface RelatedView extends RelatedGrid { def: PageDef; columns: ColumnDef[]; rows: Row[]; }
 
 /** Record form: header, collapsible sections, validation, keyboard save. */
 @Component({
   selector: 'inf-record-page',
-  imports: [ReactiveFormsModule, RouterLink, IconComponent, PageHeaderComponent, StatusPillComponent],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, PageHeaderComponent, StatusPillComponent, DataGridComponent],
   templateUrl: './record-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown)': 'onKey($event)' },
@@ -117,6 +119,19 @@ export class RecordPage {
     this.dirty.set(false);
     this.form.valueChanges.subscribe(() => this.dirty.set(this.form.dirty));
   }
+
+  /** Rows from related pages that belong to this record (e.g. a product's BOMs), each shown in its own grid. */
+  protected related = computed<RelatedView[]>(() => {
+    const p = this.page(); const m = this.mod(); const r = this.record();
+    if (!p?.related || !m || !r || this.isNew()) return [];
+    return p.related.flatMap((g) => {
+      const def = m.pages.find((x) => x.id === g.page);
+      if (!def) return [];
+      const v = String(r[g.match] ?? '');
+      return [{ ...g, def, columns: def.columns.filter((c) => !g.omit?.includes(c.key)), rows: this.data.rows(m.id, g.page).filter((x) => String(x[g.key] ?? '') === v) }];
+    });
+  });
+  openRelated(g: RelatedView, row: Row) { this.router.navigate(['/m', this.moduleId(), g.page, row._id]); }
 
   isOpen(s: string) { return !this.collapsed().has(s); }
   toggle(s: string) { const n = new Set(this.collapsed()); n.has(s) ? n.delete(s) : n.add(s); this.collapsed.set(n); }

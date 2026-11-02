@@ -39,6 +39,7 @@
     }
 
     <div class="record-layout">
+      <div class="record-main">
       <form class="record-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
         @for (s of sections(); track s.name) {
           <section class="card form-section" [class.closed]="!isOpen(s.name)">
@@ -74,6 +75,28 @@
         }
         <button type="submit" hidden>Save</button>
       </form>
+
+      @if (related().length) {
+        <div class="related-grids">
+          @for (g of related(); track g.page) {
+            <section class="card form-section related-section" [class.closed]="!isOpen('rel:' + g.page)">
+              <div class="rel-head">
+                <button type="button" class="fs-head" (click)="toggle('rel:' + g.page)" [attr.aria-expanded]="isOpen('rel:' + g.page)">
+                  <inf-icon [name]="isOpen('rel:' + g.page) ? 'chevron-down' : 'chevron-right'" [size]="15" />
+                  <h2>{{ g.title }}</h2>
+                  <span class="rel-count">{{ g.rows.length }}</span>
+                </button>
+                <a class="rel-open" [routerLink]="['/m', moduleId(), g.page]">Open {{ g.def.name }} <inf-icon name="arrow-right" [size]="13" /></a>
+              </div>
+              @if (isOpen('rel:' + g.page)) {
+                <inf-data-grid [gridId]="moduleId() + '/' + pageId() + '/rel/' + g.page" [columns]="g.columns" [rows]="g.rows" [noun]="g.def.noun"
+                  [advanced]="true" [embedded]="true" (open)="openRelated(g, $event)" />
+              }
+            </section>
+          }
+        </div>
+      }
+      </div>
 
       <aside class="record-side">
         <section class="card">

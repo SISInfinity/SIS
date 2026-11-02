@@ -90,6 +90,18 @@ Replace the bodies of `DataService.load`, `loadRecord`, `save` and `remove` with
 
 Add a `PageDef` to the module in `registry.ts`. Navigation, search, the command palette, grids and forms pick it up automatically.
 
+### Advanced grid and related grids
+
+Pages with `advancedGrid: true` (Products, Matrix Products, Released Products) use the advanced grid:
+
+- **Column header menu** (click a header): sort, filter, group by the column, move it left or right, or hide it. Columns with few distinct values filter by ticking values (with counts); text, number and date columns filter by a condition (contains, is exactly, begins with, greater than, between, after, and so on).
+- **Filter chips** above the grid show every active filter and grouping; remove one or clear all.
+- **Quick filter** can search all columns or one chosen column.
+- **Grid options:** show totals (record count and sums), freeze the first column, group by a column (collapsible groups with counts and subtotals), reset the layout.
+- Drag a column header onto another to move it. Column order, widths, hidden columns, grouping, totals and freezing are saved per grid and per browser.
+
+A page can list `related` grids for its record page: rows from another page whose `key` equals this record's `match` field. A product record shows **Released to companies**, **Category assignments**, **Bills of materials** and **Operations**; a released product shows the last three. Each is a compact advanced grid, and double-clicking or opening a row goes to that record.
+
 ### Module menus
 
 By default a module's menus are Transactions, Masters, Inquiries and Setup. A module can define its own menus and their order with `menus`, and each page names its menu in `group`. System administration uses this:
