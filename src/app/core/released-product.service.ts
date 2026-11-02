@@ -3,7 +3,7 @@ import { ApiService } from './api.service';
 import { DataService } from './data.service';
 import { Row } from './models';
 import {
-  type DocRow, type ReleasedProduct, DOC_MAX_BYTES, DOC_TYPES_ALLOWED, IMAGE_MAX_BYTES, ITEM_CATEGORY_FOR, applyCategoryDefaults, blankProduct, blankSite, formatNumber, SITE_KEYS, COMPANY_KEYS,
+  type DocRow, type ReleasedProduct, DOC_MAX_BYTES, DOC_TYPES_ALLOWED, IMAGE_MAX_BYTES, ITEM_CATEGORY_FOR, applyCategoryDefaults, blankProduct, formatNumber, releaseCopy, COMPANY_KEYS,
 } from './product-data';
 import {
   type ProductRef, type TransitionInput, applySchedule, applyTransition, cancelSchedule, listRow, normalize, productProblems, refOf, transitionError,
@@ -138,7 +138,7 @@ export class ReleasedProductService {
     normalize(x);
     const u = this.user();
     const others = (await this.refs()).filter((o) => o.productId !== x.productId);
-    const err = transitionError(x, input, { id: u.id, role: u.role }, TODAY, productProblems(x, { today: TODAY, others, role: u.role }, Object.keys(x.sites)[0]));
+    const err = transitionError(x, input, { id: u.id, role: u.role }, TODAY, productProblems(x, { today: TODAY, others, role: u.role }));
     if (err) throw new ProductError(err);
     applyTransition(x, input, u, TODAY);
     normalize(x);
@@ -163,7 +163,7 @@ export class ReleasedProductService {
     return structuredClone(x);
   }
 
-  /** Release to another company: its company and site values start from that company's defaults. */
+  /** Release to another company: base details carry over; price, tax, stock and purchasing start from that company's defaults. */
   async release(d: ReleasedProduct, to: string): Promise<ReleasedProduct> {
     if (!this.demo) {
       const out = await this.api.post<ReleasedProduct>(`/released-products/${encodeURIComponent(d.productCode)}/release`, { company: to });
@@ -172,12 +172,7 @@ export class ReleasedProductService {
     }
     if (this.store.has(this.key(to, d.productCode))) throw new ProductError(`${d.productCode} is already released to ${to}.`, {}, 409);
     const src = this.store.get(this.key(d.company, d.productCode))!;
-    const fresh = blankProduct(to, TODAY, src.ownerCompanyId);
-    const x: ReleasedProduct = structuredClone({ ...src, company: to, sites: fresh.sites, vendors: [] });
-    for (const k of ['purchCurrency', 'salesCurrency', 'shipSiteId', 'primaryVendorId', 'baseSalesPrice', 'stdPurchPrice', 'buyerGroupId', 'priceGroupId', 'discountGroupId', 'allowNegative'] as const) {
-      (x as unknown as Record<string, unknown>)[k] = (fresh as unknown as Record<string, unknown>)[k];
-    }
-    for (const s of Object.values(x.sites)) Object.assign(s, blankSite(x), { planningMethod: x.isStocked ? 'Reorder Point' : 'None' });
+    const x = releaseCopy(src, to, TODAY);
     normalize(x);
     this.store.set(this.key(to, x.productCode), x);
     const companies = [...this.store.values()].filter((p) => p.productId === x.productId).map((p) => p.company).sort();
@@ -287,7 +282,7 @@ export class ReleasedProductService {
     const u = this.user();
     const others = [...new Map([...this.store.values()].filter((o) => o.productId !== x.productId).map((o) => [o.productId, refOf(o)])).values()];
     if (original && u.role !== 'superadmin' && x.allowNegative !== original.allowNegative) throw new ProductError('Only a Super Admin can change Allow Negative Stock.', { allowNegative: 'Super Admin only.' }, 403);
-    const p = productProblems(x, { today: TODAY, others, role: u.role, original }, Object.keys(x.sites)[0]);
+    const p = productProblems(x, { today: TODAY, others, role: u.role, original });
     const n = Object.keys(p.errors).length;
     if (n) throw new ProductError(n === 1 ? Object.values(p.errors)[0] : `Fix ${n} fields: ${Object.values(p.errors)[0]}`, p.errors);
   }
@@ -296,14 +291,13 @@ export class ReleasedProductService {
     for (const p of this.store.values()) {
       if (p.productId !== x.productId || p === x || p.company === x.company) continue;
       const keep: Record<string, unknown> = {};
-      for (const k of [...COMPANY_KEYS, 'company', 'sites', 'vendors']) keep[k] = (p as unknown as Record<string, unknown>)[k];
+      for (const k of [...COMPANY_KEYS, 'company', 'vendors']) keep[k] = (p as unknown as Record<string, unknown>)[k];
       const adj = new Map(p.variants.map((v) => [v.id, v.variantPriceAdj]));
       Object.assign(p, structuredClone(x), keep);
       for (const v of p.variants) v.variantPriceAdj = adj.get(v.id) ?? 0;
       p._version = x._version;
       normalize(p);
     }
-    void SITE_KEYS;
   }
   private runSchedules() {
     for (const d of this.store.values()) if (applySchedule(d, TODAY)) normalize(d);

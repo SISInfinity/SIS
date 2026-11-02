@@ -2,9 +2,8 @@
  * Released Products: the record shape and the field specification. Plain TypeScript, shared by the app and the API.
  *
  * Every field states its section, data level and database column. Data levels decide where a value is stored:
- *  - Global: one value for the product everywhere (table `product`)
- *  - Company: per company the product is released to (`product_company`)
- *  - Site / Warehouse: per site of that company (`product_site`; the default location sits with the site's default warehouse)
+ *  - Global: the product's base details, one value everywhere (table `product`)
+ *  - Company: price, tax, stock, sales, purchasing, planning and costing, per company the product is released to (`product_company`)
  * Child grids have their own tables (`product_uom_conv`, `product_vendor` ...).
  */
 import {
@@ -12,7 +11,7 @@ import {
   companyFacts, lookupId, sitesOf,
 } from './product-masters';
 
-export type Level = 'Global' | 'Company' | 'Site' | 'Warehouse';
+export type Level = 'Global' | 'Company';
 export type SectionId = 'general' | 'classification' | 'units' | 'variants' | 'inventory' | 'procurement' | 'sales' | 'manufacturing' | 'costing' | 'lifecycle';
 export const SECTIONS: { id: SectionId; no: number; title: string }[] = [
   { id: 'general', no: 1, title: 'General' }, { id: 'classification', no: 2, title: 'Classification' },
@@ -52,19 +51,7 @@ export interface DocRow {
   dataUrl?: string;
 }
 
-/** Site-level values (and the warehouse-level default location), one set per site of the company. */
-export interface SiteData {
-  abcClass: string;
-  pickingStrategy: string; defaultWhId: number | null; defaultLocId: number | null; cycleCountClass: string; qcOnReceipt: boolean;
-  purchLeadDays: number | null; atpRuleId: number | null;
-  supplyType: string; mfgType: string; defaultBomId: number | null; defaultRouteId: number | null; prodLeadDays: number | null;
-  prodSchedulerId: number | null; flushPrinciple: string; scrapPct: number | null; yieldPct: number | null; isPhantom: boolean; cobyRole: string;
-  standardCost: number | null; avgCost: number | null; lastPurchCost: number | null; costingLotSize: number | null;
-  planningMethod: string; plannerId: number | null; safetyStock: number | null; reorderPoint: number | null; maxQty: number | null; fixedOrderQty: number | null;
-  siteStatus: string;
-}
-
-/** A product as released to one company: global values, that company's values, and its sites' values. */
+/** A product as released to one company: its global base details and that company's values. */
 export interface ReleasedProduct {
   /* 1. General (Global) */
   productId: number | null; productCode: string; productName: string; searchName: string; longDescription: string;
@@ -97,6 +84,15 @@ export interface ReleasedProduct {
   revision: string;
   /* 9. Costing (Company part) */
   valuationMethod: string; postingGroupId: number | null; costGroupId: number | null; profitCenterId: number | null;
+  /* Company values for stock, planning, production and costing */
+  abcClass: string;
+  pickingStrategy: string; defaultWhId: number | null; defaultLocId: number | null; cycleCountClass: string; qcOnReceipt: boolean;
+  purchLeadDays: number | null; atpRuleId: number | null;
+  supplyType: string; mfgType: string; defaultBomId: number | null; defaultRouteId: number | null; prodLeadDays: number | null;
+  prodSchedulerId: number | null; flushPrinciple: string; scrapPct: number | null; yieldPct: number | null; isPhantom: boolean; cobyRole: string;
+  standardCost: number | null; avgCost: number | null; lastPurchCost: number | null; costingLotSize: number | null;
+  planningMethod: string; plannerId: number | null; safetyStock: number | null; reorderPoint: number | null; maxQty: number | null; fixedOrderQty: number | null;
+  companyStatus: string;
   /* 10. Lifecycle & Workflow (Global) */
   lifecycleStatus: Lifecycle; statusEffDate: string; changeReason: string; replacedById: number | null; effFrom: string; effTo: string;
   versionNo: number; completenessPct: number; createdBy: string; createdAt: string; modifiedBy: string; modifiedAt: string; docs: DocRow[];
@@ -107,8 +103,6 @@ export interface ReleasedProduct {
   /* Context */
   /** Company this record is released to (the company-level values belong to it). */
   company: string;
-  /** Site-level values per site id of the company. */
-  sites: Record<string, SiteData>;
   /** Companies the product is released to (read-only). */
   releasedTo: string[];
   _version?: number;
@@ -166,7 +160,7 @@ export const COBY_ROLES = ['None', 'Co-product', 'By-product'];
 /** LIFO is not allowed under IFRS, so it is not offered. */
 export const VALUATION = ['Standard', 'Moving Average', 'FIFO', 'Weighted Avg'];
 export const PLANNING = ['MRP', 'Reorder Point', 'Min-Max', 'Forecast', 'None'];
-export const SITE_STATUS = ['Inherit', 'Blocked for purchase', 'Blocked for sales', 'Blocked for production'];
+export const COMPANY_STATUS = ['Inherit', 'Blocked for purchase', 'Blocked for sales', 'Blocked for production'];
 export const VARIANT_TECH = ['Predefined', 'Dimension-based', 'Rule-based'];
 export const VARIANT_STATUS = ['Inherit', 'Draft', 'Active', 'Blocked', 'Phase-Out', 'Obsolete'];
 export const CERT_TYPES = ['Halal', 'ESMA', 'CE', 'RoHS', 'GSO', 'SASO', 'ISO 9001', 'UL'];
@@ -200,7 +194,7 @@ export const FIELDS: FieldDef[] = [
   F('classification', 'Trade and compliance', 'Global', 'originCountry', 'origin_country', 'Country of Origin', 'select', 'char(2)', { max: 2, list: 'country', def: 'Country master', rule: 'Mandatory with HS code' }),
   F('classification', 'Trade and compliance', 'Global', 'isHazardous', 'is_hazardous', 'Hazardous Material', 'check', 'boolean', { def: 'False', rule: 'If true, UN No. & Hazard Class mandatory' }),
   F('classification', 'Trade and compliance', 'Global', 'unNumber', 'un_number', 'UN Number / Hazard Class', 'lookup', 'varchar(10)', { max: 10, list: 'dg', def: 'DG master', rule: 'Required when hazardous' }),
-  F('classification', 'Trade and compliance', 'Site', 'abcClass', 'abc_class', 'ABC Class (Value)', 'readonly', 'char(1)', { max: 1, def: 'A | B | C (system)', rule: 'Recalculated by ABC job' }),
+  F('classification', 'Stock value', 'Company', 'abcClass', 'abc_class', 'ABC Class (Value)', 'readonly', 'char(1)', { max: 1, def: 'A | B | C (system)', rule: 'Recalculated by ABC job' }),
   F('classification', 'Search', 'Global', 'tags', 'tags', 'Search Tags', 'tags', 'varchar(500)', { max: 500, rule: 'Comma separated; full-text indexed' }),
 
   /* 3. Units & Physical */
@@ -233,20 +227,20 @@ export const FIELDS: FieldDef[] = [
   F('inventory', 'Tracking', 'Company', 'isBatchTracked', 'is_batch_tracked', 'Batch Tracked', 'check', 'boolean', { def: 'False', rule: 'Locked after first stock transaction' }),
   F('inventory', 'Tracking', 'Company', 'serialControl', 'serial_control', 'Serial Tracking', 'select', 'varchar(15)', { max: 15, options: SERIAL_CONTROL, def: 'None | On Receipt | On Issue', rule: 'Locked after first stock transaction' }),
   F('inventory', 'Tracking', 'Company', 'batchSeqId', 'batch_seq_id', 'Batch Number Sequence', 'lookup', 'bigint', { list: 'numberSeq', def: 'Number sequence', rule: 'Required if batch tracked' }),
-  F('inventory', 'Tracking', 'Global', 'shelfLifeDays', 'shelf_life_days', 'Shelf Life (days)', 'int', 'integer', { min: 1, maxValue: 36500, rule: 'Required if batch tracked & perishable' }),
-  F('inventory', 'Tracking', 'Global', 'minRemShelfDays', 'min_rem_shelf_days', 'Min. Remaining Shelf Life at Receipt (days)', 'int', 'integer', { min: 0, maxValue: 36500, rule: 'Receipt blocked if less' }),
-  F('inventory', 'Warehousing', 'Site', 'pickingStrategy', 'picking_strategy', 'Picking Strategy', 'select', 'varchar(10)', { max: 10, options: PICKING, def: 'FIFO | FEFO | LIFO | Manual', rule: 'FEFO requires shelf life' }),
-  F('inventory', 'Warehousing', 'Site', 'defaultWhId', 'default_wh_id', 'Default Warehouse', 'lookup', 'bigint', { list: 'warehouse', def: 'Warehouse master' }),
-  F('inventory', 'Warehousing', 'Warehouse', 'defaultLocId', 'default_loc_id', 'Default Location', 'lookup', 'bigint', { list: 'location', def: 'Loc master', rule: 'Must belong to default warehouse' }),
-  F('inventory', 'Warehousing', 'Site', 'cycleCountClass', 'cycle_count_class', 'Cycle Count Class', 'select', 'varchar(15)', { max: 15, options: CYCLE_COUNT, def: 'A (monthly) | B (quarterly) | C (yearly)' }),
-  F('inventory', 'Warehousing', 'Site', 'qcOnReceipt', 'qc_on_receipt', 'QC Inspection on Receipt', 'check', 'boolean', { def: 'False', rule: 'If true, stock received to Quarantine' }),
+  F('inventory', 'Shelf life', 'Global', 'shelfLifeDays', 'shelf_life_days', 'Shelf Life (days)', 'int', 'integer', { min: 1, maxValue: 36500, rule: 'Required if batch tracked & perishable' }),
+  F('inventory', 'Shelf life', 'Global', 'minRemShelfDays', 'min_rem_shelf_days', 'Min. Remaining Shelf Life at Receipt (days)', 'int', 'integer', { min: 0, maxValue: 36500, rule: 'Receipt blocked if less' }),
+  F('inventory', 'Warehousing', 'Company', 'pickingStrategy', 'picking_strategy', 'Picking Strategy', 'select', 'varchar(10)', { max: 10, options: PICKING, def: 'FIFO | FEFO | LIFO | Manual', rule: 'FEFO requires shelf life' }),
+  F('inventory', 'Warehousing', 'Company', 'defaultWhId', 'default_wh_id', 'Default Warehouse', 'lookup', 'bigint', { list: 'warehouse', def: 'Warehouse master' }),
+  F('inventory', 'Warehousing', 'Company', 'defaultLocId', 'default_loc_id', 'Default Location', 'lookup', 'bigint', { list: 'location', def: 'Loc master', rule: 'Must belong to default warehouse' }),
+  F('inventory', 'Warehousing', 'Company', 'cycleCountClass', 'cycle_count_class', 'Cycle Count Class', 'select', 'varchar(15)', { max: 15, options: CYCLE_COUNT, def: 'A (monthly) | B (quarterly) | C (yearly)' }),
+  F('inventory', 'Warehousing', 'Company', 'qcOnReceipt', 'qc_on_receipt', 'QC Inspection on Receipt', 'check', 'boolean', { def: 'False', rule: 'If true, stock received to Quarantine' }),
 
   /* 6. Procurement */
   F('procurement', 'Purchasing', 'Company', 'isPurchasable', 'is_purchasable', 'Purchasable', 'check', 'boolean', { def: 'True', rule: 'False hides procurement fields' }),
   F('procurement', 'Purchasing', 'Company', 'purchaseUom', 'purchase_uom', 'Purchase UoM', 'select', 'varchar(10)', { max: 10, list: 'uom', def: 'Base UoM', rule: 'Must have conversion to Base UoM' }),
   F('procurement', 'Purchasing', 'Company', 'primaryVendorId', 'primary_vendor_id', 'Primary Vendor', 'lookup', 'bigint', { list: 'vendor', def: 'Vendor master', rule: 'Must exist in Approved Vendor List' }),
   F('procurement', 'Purchasing', 'Company', 'buyerGroupId', 'buyer_group_id', 'Buyer / Purchasing Group', 'lookup', 'bigint', { list: 'buyerGroup', rule: 'Routes PR for approval' }),
-  F('procurement', 'Purchasing', 'Site', 'purchLeadDays', 'purch_lead_days', 'Purchase Lead Time (days)', 'int', 'integer', { min: 0, maxValue: 3650, rule: 'Mandatory if MRP-planned and Buy' }),
+  F('procurement', 'Purchasing', 'Company', 'purchLeadDays', 'purch_lead_days', 'Purchase Lead Time (days)', 'int', 'integer', { min: 0, maxValue: 3650, rule: 'Mandatory if MRP-planned and Buy' }),
   F('procurement', 'Order quantities and price', 'Company', 'purchMoq', 'purch_moq', 'Minimum Order Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, def: '0', rule: 'In Purchase UoM' }),
   F('procurement', 'Order quantities and price', 'Company', 'purchMultiple', 'purch_multiple', 'Order Multiple', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, def: '1', rule: '> 0' }),
   F('procurement', 'Order quantities and price', 'Company', 'stdPurchPrice', 'std_purch_price', 'Standard Purchase Price', 'currency', 'numeric(19,4)', { max: 19, scale: 4, min: 0, rule: 'Fallback when no vendor price' }),
@@ -261,7 +255,7 @@ export const FIELDS: FieldDef[] = [
   F('sales', 'Selling', 'Company', 'salesUom', 'sales_uom', 'Sales UoM', 'select', 'varchar(10)', { max: 10, list: 'uom', def: 'Base UoM', rule: 'Must have conversion to Base UoM' }),
   F('sales', 'Selling', 'Company', 'salesChannels', 'sales_channels', 'Sales Channels', 'chips', 'varchar(100)', { max: 100, options: SALES_CHANNELS, def: 'B2B | B2C | POS | eCommerce | Export' }),
   F('sales', 'Selling', 'Company', 'shipSiteId', 'ship_site_id', 'Default Shipping Site', 'lookup', 'bigint', { list: 'site' }),
-  F('sales', 'Selling', 'Site', 'atpRuleId', 'atp_rule_id', 'Availability Check Rule', 'select', 'bigint', { list: 'atpRule', def: 'ATP | ATP+Issue margin | None' }),
+  F('sales', 'Selling', 'Company', 'atpRuleId', 'atp_rule_id', 'Availability Check Rule', 'select', 'bigint', { list: 'atpRule', def: 'ATP | ATP+Issue margin | None' }),
   F('sales', 'Price and tax', 'Company', 'baseSalesPrice', 'base_sales_price', 'Base Sales Price', 'currency', 'numeric(19,4)', { max: 19, scale: 4, min: 0, rule: 'Mandatory if sellable (price list can override)' }),
   F('sales', 'Price and tax', 'Company', 'salesCurrency', 'sales_currency', 'Sales Currency', 'select', 'char(3)', { max: 3, list: 'currency', def: 'Company currency' }),
   F('sales', 'Price and tax', 'Company', 'salesTaxGroupId', 'sales_tax_group_id', 'Sales Tax Group', 'select', 'bigint', { list: 'taxGroup', def: 'UAE VAT: Standard 5% | Zero | Exempt', rule: 'Mandatory if sellable' }),
@@ -271,42 +265,42 @@ export const FIELDS: FieldDef[] = [
   F('sales', 'Quantities and returns', 'Company', 'salesMultiple', 'sales_multiple', 'Sales Multiple', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, def: '1' }),
   F('sales', 'Quantities and returns', 'Company', 'isReturnable', 'is_returnable', 'Returnable', 'check', 'boolean', { def: 'True' }),
   F('sales', 'Quantities and returns', 'Company', 'returnDays', 'return_days', 'Return Window (days)', 'int', 'integer', { min: 0, maxValue: 3650, def: '30' }),
-  F('sales', 'Quantities and returns', 'Global', 'warrantyMonths', 'warranty_months', 'Warranty (months)', 'int', 'integer', { min: 0, maxValue: 600, def: '0' }),
-  F('sales', 'Sales text', 'Global', 'salesText', 'sales_text', 'Customer-facing Sales Text', 'textarea', 'varchar(1000)', { max: 1000, rule: 'Translatable; printed on quotes' }),
+  F('sales', 'Product information', 'Global', 'warrantyMonths', 'warranty_months', 'Warranty (months)', 'int', 'integer', { min: 0, maxValue: 600, def: '0' }),
+  F('sales', 'Product information', 'Global', 'salesText', 'sales_text', 'Customer-facing Sales Text', 'textarea', 'varchar(1000)', { max: 1000, rule: 'Translatable; printed on quotes' }),
 
   /* 8. Manufacturing */
-  F('manufacturing', 'Supply', 'Site', 'supplyType', 'supply_type', 'Procurement / Supply Type', 'select', 'varchar(12)', { max: 12, options: SUPPLY_TYPES, def: 'Buy | Make | Both | Subcontract | Transfer', rule: 'Make requires BOM + Route' }),
-  F('manufacturing', 'Supply', 'Site', 'mfgType', 'mfg_type', 'Manufacturing Type', 'select', 'varchar(10)', { max: 10, options: MFG_TYPES, def: 'Discrete | Process | Lean | Assembly', rule: 'Process = formula with co/by-products' }),
-  F('manufacturing', 'Supply', 'Site', 'defaultBomId', 'default_bom_id', 'Default BOM', 'lookup', 'bigint', { list: 'bom', rule: 'Required if Make; must be approved' }),
-  F('manufacturing', 'Supply', 'Site', 'defaultRouteId', 'default_route_id', 'Default Route', 'lookup', 'bigint', { list: 'route', rule: 'Required if Make' }),
-  F('manufacturing', 'Production', 'Site', 'prodLeadDays', 'prod_lead_days', 'Production Lead Time (days)', 'int', 'integer', { min: 0, maxValue: 3650, rule: 'Required if MRP-planned and Make' }),
-  F('manufacturing', 'Production', 'Site', 'prodSchedulerId', 'prod_scheduler_id', 'Production Scheduler / Pool', 'lookup', 'bigint', { list: 'scheduler' }),
-  F('manufacturing', 'Production', 'Site', 'flushPrinciple', 'flush_principle', 'Flushing / Backflush Principle', 'select', 'varchar(12)', { max: 12, options: FLUSHING, def: 'Manual | Start | Finish | Available', rule: 'As component' }),
-  F('manufacturing', 'Production', 'Site', 'scrapPct', 'scrap_pct', 'Scrap %', 'percent', 'numeric(5,2)', { max: 5, scale: 2, min: 0, maxValue: 99.99, def: '0', rule: '0-99.99' }),
-  F('manufacturing', 'Production', 'Site', 'yieldPct', 'yield_pct', 'Yield %', 'percent', 'numeric(5,2)', { max: 5, scale: 2, min: 0.01, maxValue: 100, def: '100', rule: '0.01-100' }),
-  F('manufacturing', 'Production', 'Site', 'isPhantom', 'is_phantom', 'Phantom Item', 'check', 'boolean', { def: 'False', rule: 'Exploded through; never stocked' }),
+  F('manufacturing', 'Supply', 'Company', 'supplyType', 'supply_type', 'Procurement / Supply Type', 'select', 'varchar(12)', { max: 12, options: SUPPLY_TYPES, def: 'Buy | Make | Both | Subcontract | Transfer', rule: 'Make requires BOM + Route' }),
+  F('manufacturing', 'Supply', 'Company', 'mfgType', 'mfg_type', 'Manufacturing Type', 'select', 'varchar(10)', { max: 10, options: MFG_TYPES, def: 'Discrete | Process | Lean | Assembly', rule: 'Process = formula with co/by-products' }),
+  F('manufacturing', 'Supply', 'Company', 'defaultBomId', 'default_bom_id', 'Default BOM', 'lookup', 'bigint', { list: 'bom', rule: 'Required if Make; must be approved' }),
+  F('manufacturing', 'Supply', 'Company', 'defaultRouteId', 'default_route_id', 'Default Route', 'lookup', 'bigint', { list: 'route', rule: 'Required if Make' }),
+  F('manufacturing', 'Production', 'Company', 'prodLeadDays', 'prod_lead_days', 'Production Lead Time (days)', 'int', 'integer', { min: 0, maxValue: 3650, rule: 'Required if MRP-planned and Make' }),
+  F('manufacturing', 'Production', 'Company', 'prodSchedulerId', 'prod_scheduler_id', 'Production Scheduler / Pool', 'lookup', 'bigint', { list: 'scheduler' }),
+  F('manufacturing', 'Production', 'Company', 'flushPrinciple', 'flush_principle', 'Flushing / Backflush Principle', 'select', 'varchar(12)', { max: 12, options: FLUSHING, def: 'Manual | Start | Finish | Available', rule: 'As component' }),
+  F('manufacturing', 'Production', 'Company', 'scrapPct', 'scrap_pct', 'Scrap %', 'percent', 'numeric(5,2)', { max: 5, scale: 2, min: 0, maxValue: 99.99, def: '0', rule: '0-99.99' }),
+  F('manufacturing', 'Production', 'Company', 'yieldPct', 'yield_pct', 'Yield %', 'percent', 'numeric(5,2)', { max: 5, scale: 2, min: 0.01, maxValue: 100, def: '100', rule: '0.01-100' }),
+  F('manufacturing', 'Production', 'Company', 'isPhantom', 'is_phantom', 'Phantom Item', 'check', 'boolean', { def: 'False', rule: 'Exploded through; never stocked' }),
   F('manufacturing', 'Engineering', 'Global', 'revision', 'revision', 'Engineering Revision', 'text', 'varchar(10)', { max: 10, def: 'A', rule: 'Required when ECM enabled; changes via ECO' }),
-  F('manufacturing', 'Engineering', 'Site', 'cobyRole', 'coby_role', 'Co-/By-product Role', 'select', 'varchar(10)', { max: 10, options: COBY_ROLES, def: 'None | Co-product | By-product', rule: 'Process mfg only' }),
+  F('manufacturing', 'Production', 'Company', 'cobyRole', 'coby_role', 'Co-/By-product Role', 'select', 'varchar(10)', { max: 10, options: COBY_ROLES, def: 'None | Co-product | By-product', rule: 'Process mfg only' }),
 
   /* 9. Costing & Planning */
   F('costing', 'Valuation', 'Company', 'valuationMethod', 'valuation_method', 'Inventory Valuation Method', 'select', 'varchar(15)', { max: 15, options: VALUATION, def: 'Standard | Moving Average | FIFO | Weighted Avg', rule: 'IFRS (UAE): LIFO not allowed; locked after transactions' }),
   F('costing', 'Valuation', 'Company', 'postingGroupId', 'posting_group_id', 'Posting Group / Valuation Class', 'select', 'bigint', { list: 'postingGroup', def: 'Per Item Category', rule: 'Determines Inventory/COGS/Revenue GL' }),
   F('costing', 'Valuation', 'Company', 'costGroupId', 'cost_group_id', 'Costing Group / Overhead', 'lookup', 'bigint', { list: 'costGroup', rule: 'For roll-up and overhead absorption' }),
   F('costing', 'Valuation', 'Company', 'profitCenterId', 'profit_center_id', 'Profit Center', 'lookup', 'bigint', { list: 'profitCenter' }),
-  F('costing', 'Costs', 'Site', 'standardCost', 'standard_cost', 'Standard Cost', 'currency', 'numeric(19,6)', { max: 19, scale: 6, min: 0, rule: 'Required if Standard; changes only via cost roll-up' }),
-  F('costing', 'Costs', 'Site', 'avgCost', 'avg_cost', 'Current Average Cost', 'readonly', 'numeric(19,6)', { max: 19, scale: 6, def: 'System', rule: 'Computed by costing engine' }),
-  F('costing', 'Costs', 'Site', 'lastPurchCost', 'last_purch_cost', 'Last Purchase Cost', 'readonly', 'numeric(19,6)', { max: 19, scale: 6, def: 'System', rule: 'Updated on GRN' }),
-  F('costing', 'Costs', 'Site', 'costingLotSize', 'costing_lot_size', 'Costing Lot Size', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, def: '1', rule: '> 0' }),
-  F('costing', 'Planning', 'Site', 'planningMethod', 'planning_method', 'Planning Method', 'select', 'varchar(15)', { max: 15, options: PLANNING, def: 'MRP | Reorder Point | Min-Max | Forecast | None', rule: 'Mandatory if stocked' }),
-  F('costing', 'Planning', 'Site', 'plannerId', 'planner_id', 'Planner (MRP Controller)', 'lookup', 'bigint', { list: 'planner', rule: 'Required if planned' }),
-  F('costing', 'Planning', 'Site', 'safetyStock', 'safety_stock', 'Safety Stock', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, def: '0', rule: 'In Base UoM' }),
-  F('costing', 'Planning', 'Site', 'reorderPoint', 'reorder_point', 'Reorder Point / Min Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, rule: 'Required if Reorder Point or Min-Max' }),
-  F('costing', 'Planning', 'Site', 'maxQty', 'max_qty', 'Max Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, rule: 'Required if Min-Max; Max > Min' }),
-  F('costing', 'Planning', 'Site', 'fixedOrderQty', 'fixed_order_qty', 'Fixed Order Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, rule: 'Optional: planned orders use this quantity when set' }),
+  F('costing', 'Costs', 'Company', 'standardCost', 'standard_cost', 'Standard Cost', 'currency', 'numeric(19,6)', { max: 19, scale: 6, min: 0, rule: 'Required if Standard; changes only via cost roll-up' }),
+  F('costing', 'Costs', 'Company', 'avgCost', 'avg_cost', 'Current Average Cost', 'readonly', 'numeric(19,6)', { max: 19, scale: 6, def: 'System', rule: 'Computed by costing engine' }),
+  F('costing', 'Costs', 'Company', 'lastPurchCost', 'last_purch_cost', 'Last Purchase Cost', 'readonly', 'numeric(19,6)', { max: 19, scale: 6, def: 'System', rule: 'Updated on GRN' }),
+  F('costing', 'Costs', 'Company', 'costingLotSize', 'costing_lot_size', 'Costing Lot Size', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, def: '1', rule: '> 0' }),
+  F('costing', 'Planning', 'Company', 'planningMethod', 'planning_method', 'Planning Method', 'select', 'varchar(15)', { max: 15, options: PLANNING, def: 'MRP | Reorder Point | Min-Max | Forecast | None', rule: 'Mandatory if stocked' }),
+  F('costing', 'Planning', 'Company', 'plannerId', 'planner_id', 'Planner (MRP Controller)', 'lookup', 'bigint', { list: 'planner', rule: 'Required if planned' }),
+  F('costing', 'Planning', 'Company', 'safetyStock', 'safety_stock', 'Safety Stock', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, def: '0', rule: 'In Base UoM' }),
+  F('costing', 'Planning', 'Company', 'reorderPoint', 'reorder_point', 'Reorder Point / Min Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, rule: 'Required if Reorder Point or Min-Max' }),
+  F('costing', 'Planning', 'Company', 'maxQty', 'max_qty', 'Max Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, rule: 'Required if Min-Max; Max > Min' }),
+  F('costing', 'Planning', 'Company', 'fixedOrderQty', 'fixed_order_qty', 'Fixed Order Qty', 'decimal', 'numeric(18,4)', { max: 18, scale: 4, min: 0, minExclusive: true, rule: 'Optional: planned orders use this quantity when set' }),
 
   /* 10. Lifecycle & Workflow */
   F('lifecycle', 'Status', 'Global', 'lifecycleStatus', 'lifecycle_status', 'Lifecycle Status', 'status', 'varchar(15)', { max: 15, options: LIFECYCLE, def: 'Draft > In Review > Active > Blocked > Phase-Out > Obsolete > Archived', rule: 'Changed only via workflow; controls allowed transactions' }),
-  F('lifecycle', 'Status', 'Site', 'siteStatus', 'site_status', 'Site-level Status', 'select', 'varchar(25)', { max: 25, options: SITE_STATUS, def: 'Inherit | Blocked for purchase | Blocked for sales | Blocked for production', rule: 'Cannot be less restrictive than global' }),
+  F('lifecycle', 'Company status', 'Company', 'companyStatus', 'company_status', 'Company Status', 'select', 'varchar(25)', { max: 25, options: COMPANY_STATUS, def: 'Inherit | Blocked for purchase | Blocked for sales | Blocked for production', rule: 'Cannot be less restrictive than global' }),
   F('lifecycle', 'Status', 'Global', 'statusEffDate', 'status_eff_date', 'Status Effective Date', 'date', 'date', { def: 'Today', rule: 'Future-dated changes via scheduler' }),
   F('lifecycle', 'Status', 'Global', 'changeReason', 'change_reason', 'Change Reason', 'textarea', 'varchar(500)', { max: 500, rule: 'Mandatory on reject or change' }),
   F('lifecycle', 'Status', 'Global', 'replacedById', 'replaced_by_id', 'Replaced By Product', 'lookup', 'bigint', { list: 'product', rule: 'Required when Phase-Out/Obsolete if successor exists' }),
@@ -321,7 +315,6 @@ export const FIELDS: FieldDef[] = [
   F('lifecycle', 'Audit', 'Global', 'firstTransactionAt', 'first_transaction_at', 'First Stock Transaction', 'datetime', 'timestamptz', { def: 'System', rule: 'Locks product number, base UoM, tracking and valuation' }),
 ];
 export const FIELD_MAP = new Map(FIELDS.map((f) => [f.key, f]));
-export const SITE_KEYS = new Set(FIELDS.filter((f) => f.level === 'Site' || f.level === 'Warehouse').map((f) => f.key));
 export const COMPANY_KEYS = new Set(FIELDS.filter((f) => f.level === 'Company').map((f) => f.key));
 export const fieldsOf = (s: SectionId) => FIELDS.filter((f) => f.section === s && f.kind !== 'hidden');
 
@@ -406,30 +399,24 @@ export const DOC_TYPES_ALLOWED = ['application/pdf', 'image/png', 'image/jpeg', 
 
 /* ---------------- Access helpers ---------------- */
 type Bag = Record<string, unknown>;
-/** A field's value for the given site (site-level fields) or the record (others). */
-export function getVal(d: ReleasedProduct, key: string, site: string): unknown {
-  if (SITE_KEYS.has(key)) return (d.sites[site] as unknown as Bag | undefined)?.[key];
-  return (d as unknown as Bag)[key];
-}
-export function setVal(d: ReleasedProduct, key: string, site: string, v: unknown) {
-  if (SITE_KEYS.has(key)) { if (!d.sites[site]) d.sites[site] = blankSite(d); (d.sites[site] as unknown as Bag)[key] = v; }
-  else (d as unknown as Bag)[key] = v;
-}
+/** A field's value. */
+export function getVal(d: ReleasedProduct, key: string): unknown { return (d as unknown as Bag)[key]; }
+export function setVal(d: ReleasedProduct, key: string, v: unknown) { (d as unknown as Bag)[key] = v; }
 
 /* ---------------- Defaults ---------------- */
 export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const deriveSearchName = (name: string) => name.trim().replace(/\s+/g, ' ').slice(0, 40);
 const posting = (cat: string) => POSTING_GROUPS.find((p) => p.code === ITEM_CATEGORY_MAP.get(cat)?.postingGroup)?.id ?? null;
 
-export function blankSite(d?: Partial<ReleasedProduct>): SiteData {
-  const service = d?.productType === 'Service';
+/** Company defaults for stock, planning, production and costing. */
+function companyOps(service: boolean) {
   return {
     abcClass: '', pickingStrategy: 'FIFO', defaultWhId: null, defaultLocId: null, cycleCountClass: 'C (yearly)', qcOnReceipt: false,
     purchLeadDays: null, atpRuleId: ATP_RULES[0].id, supplyType: 'Buy', mfgType: 'Discrete', defaultBomId: null, defaultRouteId: null,
     prodLeadDays: null, prodSchedulerId: null, flushPrinciple: 'Manual', scrapPct: 0, yieldPct: 100, isPhantom: false, cobyRole: 'None',
     standardCost: null, avgCost: null, lastPurchCost: null, costingLotSize: 1,
     planningMethod: service ? 'None' : 'Reorder Point', plannerId: null, safetyStock: 0, reorderPoint: null, maxQty: null, fixedOrderQty: null,
-    siteStatus: 'Inherit',
+    companyStatus: 'Inherit',
   };
 }
 
@@ -458,9 +445,9 @@ export function blankProduct(company: string, today: Date, owner = company): Rel
     lifecycleStatus: 'Draft', statusEffDate: iso(today), changeReason: '', replacedById: null, effFrom: iso(today), effTo: '', versionNo: 1,
     completenessPct: 0, createdBy: '', createdAt: '', modifiedBy: '', modifiedAt: '', docs: [],
     scheduledStatus: '', scheduledOn: '', submittedBy: '', firstTransactionAt: '',
-    company, sites: {}, releasedTo: [company],
+    ...companyOps(false),
+    company, releasedTo: [company],
   };
-  for (const s of sitesOf(company)) d.sites[String(s.id)] = blankSite(d);
   return d;
 }
 
@@ -475,7 +462,7 @@ export function applyCategoryDefaults(d: ReleasedProduct) {
   if (cat) { d.postingGroupId = posting(cat.code); d.isSellable = cat.sellable; }
   d.isStocked = !service;
   d.matchPolicy = service ? '2-way' : '3-way';
-  for (const s of Object.values(d.sites)) { if (service) { s.planningMethod = 'None'; s.supplyType = 'Buy'; } }
+  if (service) { d.planningMethod = 'None'; d.supplyType = 'Buy'; }
   if (service) { d.isBatchTracked = false; d.serialControl = 'None'; d.storageDimGroupId = null; }
 }
 
@@ -515,3 +502,22 @@ export const ITEM_CATEGORY_FOR: Record<string, string> = {
 export const COMPANY_OPTIONS = COMPANIES.map((c) => ({ code: c.code, name: c.name }));
 export { CURRENCIES };
 export { lookupId };
+
+/**
+ * The product as released to another company: global base details carry over; price, tax, stock, purchasing,
+ * planning and costing start from the new company's defaults, keeping only how the product is handled
+ * (stocked, purchasable, sellable, tracking, units, valuation).
+ */
+export function releaseCopy(src: ReleasedProduct, to: string, today: Date): ReleasedProduct {
+  const fresh = blankProduct(to, today, src.ownerCompanyId);
+  const out = structuredClone(src) as unknown as Bag;
+  const keep = new Set(['isStocked', 'storageDimGroupId', 'isBatchTracked', 'serialControl', 'batchSeqId', 'isPurchasable', 'purchaseUom', 'isSellable', 'salesUom',
+    'salesChannels', 'matchPolicy', 'isReturnable', 'returnDays', 'valuationMethod', 'postingGroupId', 'pickingStrategy', 'cycleCountClass', 'mfgType',
+    'flushPrinciple', 'isPhantom', 'cobyRole', 'costingLotSize']);
+  for (const k of COMPANY_KEYS) if (!keep.has(k)) out[k] = (fresh as unknown as Bag)[k];
+  if (src.isStocked) out['planningMethod'] = 'Reorder Point';
+  out['company'] = to;
+  out['vendors'] = [];
+  for (const v of (out['variants'] as VariantRow[])) v.variantPriceAdj = 0;
+  return out as unknown as ReleasedProduct;
+}

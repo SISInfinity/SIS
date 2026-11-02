@@ -5,7 +5,7 @@ import { pageTrail } from '../../core/breadcrumb.service';
 import { fmtDate } from '../../core/format';
 import { PermissionsService } from '../../core/permissions.service';
 import {
-  CERT_TYPES, DOC_TYPES, FIELDS, type FieldDef, GRIDS, type GridDef, PACK_LEVELS, type ReleasedProduct, SECTIONS, type SectionId, SITE_KEYS,
+  CERT_TYPES, DOC_TYPES, FIELDS, type FieldDef, GRIDS, type GridDef, PACK_LEVELS, type ReleasedProduct, SECTIONS, type SectionId,
   VARIANT_STATUS, applyCategoryDefaults, getVal, setVal, variantCode, variantName,
 } from '../../core/product-data';
 import {
@@ -28,7 +28,6 @@ import { type Opt, ProductFieldComponent } from './product-field';
 
 const MOD = 'product-management';
 const PAGE = 'released-products';
-const LEVEL_NAMES = [['G', 'Global', 'same for every company'], ['C', 'Company', 'per company'], ['S', 'Site', 'per site'], ['WH', 'Warehouse', "the site's default warehouse"]] as const;
 /** Which section an error key belongs to. */
 function sectionOfKey(key: string): SectionId {
   const base = key.split(/[.@]/)[0];
@@ -41,7 +40,7 @@ interface DialogState { action: Action; label: string; reason: string; effective
 
 /**
  * Released Products: list and details of products released to a company, with ten sections of global,
- * company and site values, child grids, completeness and the lifecycle workflow.
+ * company values, child grids, completeness and the lifecycle workflow.
  */
 @Component({
   selector: 'inf-released-products-page',
@@ -63,7 +62,6 @@ export class ReleasedProductsPage {
   protected canChange = computed(() => this.perms.canChange(MOD, PAGE));
   protected role = computed(() => this.session.user().roleKey);
 
-  protected readonly levels = LEVEL_NAMES;
   protected readonly companies = COMPANIES;
   protected readonly docTypes = DOC_TYPES;
   protected readonly certTypes = CERT_TYPES;
@@ -79,9 +77,6 @@ export class ReleasedProductsPage {
   protected parsed = computed(() => (this.recordId() ? parseReleaseId(this.recordId()!) : null));
   /** Shared with the service so the choice survives moving between the list and record URLs (separate routes). */
   protected company = this.svc.company;
-  protected sites = computed(() => sitesOf(this.company()));
-  protected site = signal('');
-  protected siteCode = computed(() => lookup(Number(this.site()))?.code ?? '');
 
   /* ---------------- list ---------------- */
   protected rows = signal<ReleasedSummary[]>([]);
@@ -140,7 +135,7 @@ export class ReleasedProductsPage {
     const d = this.draft();
     if (!d) return { errors: {} as Record<string, string>, warnings: {} as Record<string, string> };
     const others = this.refs().filter((r) => r.productId !== d.productId);
-    const p = productProblems(d, { today: TODAY, others, role: this.role(), original: this.originalObj() }, this.site());
+    const p = productProblems(d, { today: TODAY, others, role: this.role(), original: this.originalObj() });
     return { errors: { ...this.serverErrors(), ...p.errors }, warnings: p.warnings };
   });
   protected complete = computed(() => { this.tick(); const d = this.draft(); return d ? completeness(d) : { pct: 0, filled: 0, total: 0, missing: [] }; });
@@ -152,8 +147,6 @@ export class ReleasedProductsPage {
     for (const k of Object.keys(this.problems().errors)) { const s = sectionOfKey(k); out.set(s, (out.get(s) ?? 0) + 1); }
     return out;
   });
-  /** Problems on sites other than the one shown. */
-  protected otherSiteErrors = computed(() => Object.entries(this.problems().errors).filter(([k]) => k.includes('@')).map(([k, v]) => ({ key: k, site: k.split('@')[1], msg: v })));
   protected missingBySection = computed(() => {
     const m = new Map<SectionId, number>();
     for (const x of this.complete().missing) m.set(x.section, (m.get(x.section) ?? 0) + 1);
@@ -170,15 +163,15 @@ export class ReleasedProductsPage {
   protected layout = computed(() => {
     this.tick();
     const d = this.draft();
-    const site = this.site();
-    const out = new Map<SectionId, { name: string; fields: FieldDef[] }[]>();
+    const out = new Map<SectionId, { name: string; fields: FieldDef[]; company: boolean }[]>();
     if (!d) return out;
     for (const s of SECTIONS) {
-      const groups: { name: string; fields: FieldDef[] }[] = [];
-      for (const f of FIELDS.filter((x) => x.section === s.id && x.kind !== 'hidden' && shown(x.key, d, site))) {
+      const groups: { name: string; fields: FieldDef[]; company: boolean }[] = [];
+      for (const f of FIELDS.filter((x) => x.section === s.id && x.kind !== 'hidden' && shown(x.key, d))) {
         if (f.kind === 'image') continue;
         let g = groups.find((x) => x.name === f.group);
-        if (!g) groups.push((g = { name: f.group, fields: [] }));
+        // Each fieldset holds either base details (global) or one company's values.
+        if (!g) groups.push((g = { name: f.group, fields: [], company: f.level === 'Company' }));
         g.fields.push(f);
       }
       out.set(s.id, groups);
@@ -189,18 +182,14 @@ export class ReleasedProductsPage {
 
   constructor() {
     if (!this.company()) this.company.set(this.defaultCompany);
-    // Company and site follow the record being opened.
+    // The company follows the record being opened.
     effect(() => {
       const p = this.parsed();
       if (p && COMPANIES.some((c) => c.code === p.company) && p.company !== untracked(this.company)) this.company.set(p.company);
     });
     effect(() => {
       const co = this.company();
-      untracked(() => {
-        const sites = sitesOf(co);
-        if (!sites.some((s) => String(s.id) === this.site())) this.site.set(sites[0] ? String(sites[0].id) : '');
-        this.loadList(co);
-      });
+      untracked(() => this.loadList(co));
     });
     effect(() => {
       const code = this.selectedCode();
@@ -246,7 +235,6 @@ export class ReleasedProductsPage {
     this.isNew.set(false);
     this.router.navigate(['/m', MOD, PAGE]);
   }
-  setSite(id: string) { this.site.set(id); this.tick.update((t) => t + 1); }
 
   /* ---------------- list ---------------- */
   choose(code: string) {
@@ -326,14 +314,13 @@ export class ReleasedProductsPage {
 
   private revealErrors() {
     const keys = Object.keys(this.problems().errors);
-    const otherSite = keys.find((k) => k.includes('@'));
     this.open.update((s) => { const n = new Set(s); keys.forEach((k) => n.add(sectionOfKey(k))); return n; });
     setTimeout(() => {
       const el = document.querySelector<HTMLElement>('.rp-detail .field.invalid input, .rp-detail .field.invalid select, .rp-detail .field.invalid textarea, .rp-detail tr.invalid input, .rp-detail tr.invalid select, .rp-detail .invalid-block');
       el?.focus(); el?.scrollIntoView({ block: 'center' });
     });
     const n = keys.length;
-    this.toast.show(n === 1 ? Object.values(this.problems().errors)[0] : `Fix ${n} highlighted fields before saving.${otherSite ? ' Some are on other sites.' : ''}`, 'danger');
+    this.toast.show(n === 1 ? Object.values(this.problems().errors)[0] : `Fix ${n} highlighted fields before saving.`, 'danger');
   }
 
   async remove() {
@@ -394,7 +381,7 @@ export class ReleasedProductsPage {
     try {
       const out = await this.svc.release(d, to);
       this.releaseOpen.set(false);
-      this.toast.show(`Released ${out.productCode} to ${to}. Its company and site values start from ${to}'s defaults.`, 'success', {
+      this.toast.show(`Released ${out.productCode} to ${to}. Price, tax, stock and purchasing start from ${to}'s defaults.`, 'success', {
         label: 'Open', run: () => { this.company.set(to); this.router.navigate(['/m', MOD, PAGE, `${to}-${out.productCode}`]); },
       });
       const cur = await this.svc.load(d.company, d.productCode);
@@ -403,17 +390,15 @@ export class ReleasedProductsPage {
   }
 
   /* ---------------- fields ---------------- */
-  v = (f: FieldDef) => { this.tick(); const d = this.draft(); return d ? getVal(d, f.key, this.site()) : null; };
-  req = (f: FieldDef) => { this.tick(); const d = this.draft(); return !!d && required(f.key, d, this.site()); };
+  v = (f: FieldDef) => { this.tick(); const d = this.draft(); return d ? getVal(d, f.key) : null; };
+  req = (f: FieldDef) => { this.tick(); const d = this.draft(); return !!d && required(f.key, d); };
   lock = (f: FieldDef) => { this.tick(); const d = this.draft(); return d && this.editing() ? (this.isNew() && f.key === 'itemCategoryCode' ? '' : lockReason(f.key, d, this.role())) : ''; };
-  siteLabel = (f: FieldDef) => (SITE_KEYS.has(f.key) ? this.siteCode() : '');
 
   set(f: FieldDef, value: unknown) {
     const d = this.draft();
     if (!d) return;
-    const site = this.site();
-    const before = getVal(d, f.key, site);
-    setVal(d, f.key, site, value);
+    const before = getVal(d, f.key);
+    setVal(d, f.key, value);
     switch (f.key) {
       case 'itemCategoryCode': case 'productType':
         if (this.isNew() || d.productId == null) applyCategoryDefaults(d);
@@ -428,8 +413,7 @@ export class ReleasedProductsPage {
         break;
       case 'volume': d.volumeOverride = value != null; break;
       case 'defaultWhId': {
-        const s = d.sites[site];
-        if (s && s.defaultLocId != null && Number(lookup(s.defaultLocId)?.attrs?.['warehouse']) !== s.defaultWhId) s.defaultLocId = null;
+        if (d.defaultLocId != null && Number(lookup(d.defaultLocId)?.attrs?.['warehouse']) !== d.defaultWhId) d.defaultLocId = null;
         break;
       }
       case 'isHazardous': if (!value) d.unNumber = ''; break;
@@ -466,7 +450,6 @@ export class ReleasedProductsPage {
   private allOptions = computed(() => {
     this.tick();
     const d = this.draft();
-    const site = this.site();
     const out = new Map<string, Opt[]>();
     if (!d) return out;
     const fact = companyFacts(d.company);
@@ -485,9 +468,14 @@ export class ReleasedProductsPage {
         case 'hs': o = HS_CODES.map((h) => ({ value: h.code, label: `${h.code} · ${h.name}` })); break;
         case 'dg': o = DG_CODES.map((h) => ({ value: h.code, label: `${h.code} · ${h.name}` })); break;
         case 'category': case 'procCategory': case 'salesCategory': o = leaves(l).map((x) => ({ value: x.id, label: x.name, group: x.group })); break;
-        case 'warehouse': o = WAREHOUSES.filter((w) => String(w.attrs?.['site']) === site).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })); break;
+        case 'warehouse': {
+          // Warehouses of every site of the company.
+          const sites = sitesOf(d.company).map((x) => x.id);
+          o = WAREHOUSES.filter((w) => sites.includes(Number(w.attrs?.['site']))).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }));
+          break;
+        }
         case 'location': {
-          const wh = d.sites[site]?.defaultWhId;
+          const wh = d.defaultWhId;
           o = LOCATIONS.filter((x) => wh != null && x.attrs?.['warehouse'] === wh).map((x) => ({ value: x.id, label: x.code }));
           break;
         }
@@ -522,12 +510,10 @@ export class ReleasedProductsPage {
   goToMissing() {
     const m = this.complete().missing[0];
     if (!m) return;
-    if (m.site && m.site !== this.site()) this.site.set(m.site);
     if (!this.editing() && this.canChange()) this.edit();
     this.goTo(m.section, m.key.split('.')[0]);
   }
-  goToMissingItem(m: { key: string; section: SectionId; site?: string }) {
-    if (m.site && m.site !== this.site()) this.site.set(m.site);
+  goToMissingItem(m: { key: string; section: SectionId }) {
     this.goTo(m.section, m.key.split('.')[0]);
   }
 
@@ -535,7 +521,7 @@ export class ReleasedProductsPage {
     this.tick();
     const d = this.draft();
     if (!d) return [];
-    const s = d.sites[this.site()];
+    const s = d;
     const cat = ITEM_CATEGORY_MAP.get(d.itemCategoryCode)?.name;
     const vendor = lookup(d.primaryVendorId)?.name;
     switch (id) {

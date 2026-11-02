@@ -22,22 +22,11 @@ function fromBody(body: unknown, base: ReleasedProduct): ReleasedProduct {
   const d = structuredClone(base) as unknown as Record<string, unknown>;
   for (const k of Object.keys(base)) {
     if (['company', 'releasedTo', 'productId', 'productCode', 'createdBy', 'createdAt', 'modifiedBy', 'modifiedAt', 'imageRef', '_version', 'firstTransactionAt', 'versionNo',
-      'lifecycleStatus', 'statusEffDate', 'scheduledStatus', 'scheduledOn', 'submittedBy', 'completenessPct', 'isVariantMaster', 'attributeSetId'].includes(k)) continue;
+      'lifecycleStatus', 'statusEffDate', 'scheduledStatus', 'scheduledOn', 'submittedBy', 'completenessPct', 'isVariantMaster', 'attributeSetId',
+      'abcClass', 'avgCost', 'lastPurchCost'].includes(k)) continue; // system values
     const v = src[k];
     if (v === undefined) continue;
     const want = (base as unknown as Record<string, unknown>)[k];
-    if (k === 'sites') {
-      if (!v || typeof v !== 'object') throw badRequest('sites must be an object keyed by site.');
-      const sites = d['sites'] as Record<string, Record<string, unknown>>;
-      for (const [sid, sv] of Object.entries(v as Record<string, Record<string, unknown>>)) {
-        if (!sites[sid]) throw badRequest(`Site ${sid} doesn't belong to company ${base.company}.`);
-        for (const sk of Object.keys(sites[sid])) {
-          if (sv?.[sk] === undefined || ['abcClass', 'avgCost', 'lastPurchCost'].includes(sk)) continue; // system values
-          sites[sid][sk] = coerce(sk, sv[sk], sites[sid][sk]);
-        }
-      }
-      continue;
-    }
     if (Array.isArray(want)) { if (!Array.isArray(v)) throw badRequest(`${k} must be a list.`); d[k] = k === 'salesChannels' ? v.map(String) : v; continue; }
     if (k === 'attributes') { if (!v || typeof v !== 'object' || Array.isArray(v)) throw badRequest('attributes must be an object.'); d[k] = Object.fromEntries(Object.entries(v).map(([a, b]) => [a, String(b ?? '')])); continue; }
     d[k] = coerce(k, v, want);
@@ -73,7 +62,7 @@ export function releasedProductRoutes(db: Db) {
   const check = async (q: Db | Tx, d: ReleasedProduct, u: User, original: ReleasedProduct | null) => {
     normalize(d);
     const others = await refsFor(q, d);
-    const p = productProblems(d, { today: TODAY, others, role: u.roleKey, original }, Object.keys(d.sites)[0]);
+    const p = productProblems(d, { today: TODAY, others, role: u.roleKey, original });
     const n = Object.keys(p.errors).length;
     if (n) {
       const first = Object.values(p.errors)[0];
@@ -221,7 +210,7 @@ export function releasedProductRoutes(db: Db) {
       const d = await load(c, co, code);
       if (req.body?._version !== undefined && Number(req.body._version) !== d._version) throw conflict('Someone else changed this product after you opened it. Reload and try again.');
       normalize(d);
-      const problems = productProblems(d, { today: TODAY, others: await refsFor(c, d), role: u.roleKey, original: null }, Object.keys(d.sites)[0]);
+      const problems = productProblems(d, { today: TODAY, others: await refsFor(c, d), role: u.roleKey, original: null });
       const err = transitionError(d, input, { id: u.id, role: u.roleKey }, TODAY, problems);
       if (err) throw badRequest(err);
       if (input.replacedById != null && !(await allRefs(c, [input.replacedById])).length) throw badRequest('The replacement product does not exist.');
@@ -252,7 +241,7 @@ export function releasedProductRoutes(db: Db) {
     res.json(out);
   });
 
-  /** Release an existing product to another company: { company }. Company and site values start from that company's defaults. */
+  /** Release an existing product to another company: { company }. Price, tax, stock and purchasing start from that company's defaults. */
   r.post('/released-products/:code/release', async (req, res) => {
     const u = req.user!;
     mustChange(u);

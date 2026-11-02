@@ -4,10 +4,9 @@
  * database agree on every column.
  */
 import {
-  FIELDS, type ReleasedProduct, type SiteData, blankProduct, blankSite, iso, formatNumber, applyCategoryDefaults,
+  FIELDS, type ReleasedProduct, blankProduct, iso, formatNumber, applyCategoryDefaults, releaseCopy,
 } from '../../src/app/core/product-data';
 import { applySchedule, normalize, type ProductRef, listRow } from '../../src/app/core/product-rules';
-import { sitesOf } from '../../src/app/core/product-masters';
 import { TODAY } from '../../src/app/core/registry';
 import type { Db, Tx } from './db';
 
@@ -20,10 +19,8 @@ export const GLOBAL_COLS: [string, string][] = [
   ['volumeOverride', 'volume_override'], ['scheduledStatus', 'scheduled_status'], ['scheduledOn', 'scheduled_on'], ['submittedBy', 'submitted_by'],
 ];
 export const COMPANY_COLS: [string, string][] = FIELDS.filter((f) => f.level === 'Company').map((f) => [f.key, f.col]);
-export const SITE_COLS: [string, string][] = FIELDS.filter((f) => f.level === 'Site' || f.level === 'Warehouse').map((f) => [f.key, f.col]);
 
 const BLANK = blankProduct('AE01', TODAY) as unknown as Bag;
-const BLANK_SITE = blankSite() as unknown as Bag;
 const DATE_COLS = new Set(FIELDS.filter((f) => f.sql === 'date').map((f) => f.col).concat(['scheduled_on']));
 
 /** JSON value → column value: '' becomes NULL, lists become comma-separated text. */
@@ -69,15 +66,6 @@ export async function readProduct(db: Q, company: string, code: string): Promise
   const { rows: img } = await db.query('SELECT 1 FROM product_image WHERE product_id = $1', [id]);
   d['imageRef'] = img.length ? `/api/released-products/${encodeURIComponent(code)}/image?v=${p['row_version']}` : '';
 
-  const sites: Record<string, SiteData> = {};
-  const { rows: siteRows } = await db.query<Bag>('SELECT * FROM product_site WHERE product_id = $1 AND company_id = $2', [id, company]);
-  for (const s of sitesOf(company)) sites[String(s.id)] = blankSite(d as unknown as ReleasedProduct);
-  for (const r of siteRows) {
-    const s = blankSite() as unknown as Bag;
-    for (const [k, c] of SITE_COLS) s[k] = fromDb(k, c, r[c], BLANK_SITE);
-    sites[String(r['site_id'])] = s as unknown as SiteData;
-  }
-  d['sites'] = sites;
 
   const q = async (sql: string, args: unknown[] = [id]) => (await db.query<Bag>(sql, args)).rows;
   d['attributes'] = Object.fromEntries((await q('SELECT attr_code, value FROM product_attribute WHERE product_id = $1')).map((r) => [r['attr_code'], r['value']]));
@@ -190,7 +178,7 @@ export async function writeProduct(c: Tx, d: ReleasedProduct, userId: string, is
   return id;
 }
 
-/** Inserts or updates the company row and the site rows of one company. */
+/** Inserts or updates the company row of one company. */
 export async function upsertCompany(c: Tx, id: number, d: ReleasedProduct) {
   const g = d as unknown as Bag;
   const names = COMPANY_COLS.map(([, col]) => col);
@@ -198,13 +186,6 @@ export async function upsertCompany(c: Tx, id: number, d: ReleasedProduct) {
     `INSERT INTO product_company (product_id, company_id, ${names.join(', ')}) VALUES ($1, $2, ${names.map((_, i) => `$${i + 3}`).join(', ')})
      ON CONFLICT (product_id, company_id) DO UPDATE SET ${names.map((n) => `${n} = EXCLUDED.${n}`).join(', ')}, row_version = product_company.row_version + 1`,
     [id, d.company, ...cols(COMPANY_COLS, g)]);
-  const sn = SITE_COLS.map(([, col]) => col);
-  for (const [site, s] of Object.entries(d.sites)) {
-    await c.query(
-      `INSERT INTO product_site (product_id, company_id, site_id, ${sn.join(', ')}) VALUES ($1, $2, $3, ${sn.map((_, i) => `$${i + 4}`).join(', ')})
-       ON CONFLICT (product_id, site_id) DO UPDATE SET ${sn.map((n) => `${n} = EXCLUDED.${n}`).join(', ')}`,
-      [id, d.company, Number(site), ...cols(SITE_COLS, s as unknown as Bag)]);
-  }
 }
 
 /** Keeps the Released Products list rows (search, KPIs, related grids) in step with every company the product is released to. */
@@ -266,13 +247,9 @@ export async function releaseToCompany(c: Tx, code: string, to: string): Promise
   if (!p) return false;
   const src = await readProduct(c, p.company_id, code);
   if (!src || src.releasedTo.includes(to)) return false;
-  const fresh = blankProduct(to, TODAY, src.ownerCompanyId);
-  const d: ReleasedProduct = { ...src, company: to, sites: fresh.sites, vendors: [] };
-  // Company values start from the new company's defaults; the product's nature (stocked, sellable, valuation, tracking) carries over.
-  for (const k of ['purchCurrency', 'salesCurrency', 'shipSiteId', 'primaryVendorId', 'baseSalesPrice', 'stdPurchPrice', 'buyerGroupId', 'priceGroupId', 'discountGroupId', 'allowNegative'] as const) {
-    (d as unknown as Bag)[k] = (fresh as unknown as Bag)[k];
-  }
-  for (const s of Object.values(d.sites)) Object.assign(s, blankSite(d), { planningMethod: d.isStocked ? 'Reorder Point' : 'None' });
+  const d = releaseCopy(src, to, TODAY);
+  normalize(d);
   await upsertCompany(c, Number(p.product_id), d);
+  for (const v of d.variants) await c.query('INSERT INTO product_variant_company (product_id, line_id, company_id, variant_price_adj) VALUES ($1, $2, $3, 0) ON CONFLICT DO NOTHING', [p.product_id, v.id, to]);
   return true;
 }

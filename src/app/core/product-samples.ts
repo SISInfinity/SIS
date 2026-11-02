@@ -59,7 +59,7 @@ const S: Sample[] = [
     uom: 'EA', net: 17.4, gross: 18.6, dims: [30, 23, 35], price: 210, cost: 152, vendor: 'V-1009', attrs: { spec: 'ISO VG 46 hydraulic oil', pack: '20 L pail' },
     tags: 'oil, hydraulic, lubricant', desc: 'Anti-wear hydraulic oil, ISO VG 46, 20 L pail.',
     extra: (d) => { d.isBatchTracked = true; d.batchSeqId = id(NUMBER_SEQS, 'SEQ-BATCH'); d.shelfLifeDays = 1825; d.minRemShelfDays = 365; d.tempMin = 5; d.tempMax = 40; d.isSellable = true; d.salesTaxGroupId = TAX_GROUPS[0].id; d.baseSalesPrice = 210;
-      for (const s of Object.values(d.sites)) s.pickingStrategy = 'FEFO'; } },
+      d.pickingStrategy = 'FEFO'; } },
   { name: 'Control valve DN50', cat: 'TRD', leaf: 'C-MEC-PMP', proc: 'PRC-DIR-CMP', sales: 'SLS-IND-UTL', brand: 'BR-FALCON', mfr: 'MFR-FCV', part: 'FCV-DN50-PN16', hs: '84818090', origin: 'DE',
     uom: 'EA', net: 12.5, gross: 14, dims: [30, 20, 28], price: 1450, cost: 980, vendor: 'V-1012', attrs: { model: 'DN50 PN16 globe', material: 'Stainless steel' },
     tags: 'valve, control, globe', desc: 'Pneumatic globe control valve, DN50, PN16, stainless trim.', extra: (d) => { d.serialControl = 'On Receipt'; } },
@@ -115,7 +115,6 @@ const S: Sample[] = [
 ];
 
 const BOM_IDS = (code: string) => id(BOMS, code);
-const leafSite = (company: string) => sitesOf(company).map((s) => String(s.id));
 
 /** The sample products as released to each company. */
 export function sampleProducts(today: Date): ReleasedProduct[] {
@@ -186,32 +185,28 @@ function build(x: Sample, i: number, code: string, gtin: string, company: string
     d.salesText = x.desc;
   }
   d.certs = x.leaf.startsWith('C-ELE') ? [{ id: `ct-${i}`, certType: 'ESMA', certNo: `ESMA-${20250 + i * 3}`, issuer: 'Ministry of Industry and Advanced Technology', validFrom: '2025-03-01', expiry: '2028-02-28', docId: '' }] : [];
-  // Sites
+  // Company values for stock, planning, production and costing (default warehouse in the company's main site)
   const planners = PLANNERS.map((p) => p.id);
-  leafSite(company).forEach((sid, k) => {
-    const s = d.sites[sid];
-    const whs = WAREHOUSES.filter((w) => Number(w.attrs?.['site']) === Number(sid) && !w.attrs?.['quarantine']);
-    const wh = whs[x.cat === 'RM' || x.cat === 'PKG' ? 0 : whs.length - 1];
-    const loc = LOCATIONS.find((l) => Number(l.attrs?.['warehouse']) === wh?.id);
-    Object.assign(s, {
-      abcClass: service ? '' : x.cost > 500 ? 'A' : x.cost > 40 ? 'B' : 'C',
-      defaultWhId: service ? null : wh?.id ?? null, defaultLocId: service ? null : loc?.id ?? null,
-      cycleCountClass: x.cost > 500 ? 'A (monthly)' : x.cost > 40 ? 'B (quarterly)' : 'C (yearly)',
-      qcOnReceipt: x.cat === 'RM' || x.cat === 'SPARE', atpRuleId: ATP_RULES[x.make ? 1 : 0].id,
-      supplyType: x.make ? (k === 0 ? 'Make' : 'Transfer') : 'Buy', mfgType: x.cat === 'KIT' ? 'Assembly' : 'Discrete',
-      planningMethod: service ? 'None' : x.make ? 'MRP' : x.cost > 500 ? 'Min-Max' : 'Reorder Point', plannerId: service ? null : planners[(i + k) % planners.length],
-      safetyStock: service ? 0 : Math.max(1, Math.round(200 / Math.max(x.cost, 1))), reorderPoint: service ? null : Math.max(2, Math.round(800 / Math.max(x.cost, 1))),
-      maxQty: service ? null : Math.max(4, Math.round(2400 / Math.max(x.cost, 1))),
-      purchLeadDays: service ? null : 14, avgCost: service ? null : Math.round(x.cost * (0.97 + (i % 5) * 0.015) * 100) / 100,
-      lastPurchCost: service || x.make ? null : x.cost, costingLotSize: 1,
-    } satisfies Partial<typeof s>);
-    if (x.make && k === 0) Object.assign(s, { defaultBomId: BOM_IDS(x.make.bom), defaultRouteId: id(ROUTES, x.make.route), prodLeadDays: x.make.lead,
-      prodSchedulerId: id(SCHEDULERS, x.cat === 'KIT' ? 'POOL-PACK' : 'POOL-ASM'), flushPrinciple: 'Finish' });
-    if (x.make && k > 0) s.planningMethod = 'Reorder Point';
-  });
-  if (!sitesOf(company).length) d.sites = {};
+  const mainSite = sitesOf(company)[0];
+  const whs = WAREHOUSES.filter((w) => Number(w.attrs?.['site']) === mainSite?.id && !w.attrs?.['quarantine']);
+  const wh = whs[x.cat === 'RM' || x.cat === 'PKG' ? 0 : whs.length - 1];
+  const loc = LOCATIONS.find((l) => Number(l.attrs?.['warehouse']) === wh?.id);
+  Object.assign(d, {
+    abcClass: service ? '' : x.cost > 500 ? 'A' : x.cost > 40 ? 'B' : 'C',
+    defaultWhId: service ? null : wh?.id ?? null, defaultLocId: service ? null : loc?.id ?? null,
+    cycleCountClass: x.cost > 500 ? 'A (monthly)' : x.cost > 40 ? 'B (quarterly)' : 'C (yearly)',
+    qcOnReceipt: x.cat === 'RM' || x.cat === 'SPARE', atpRuleId: ATP_RULES[x.make ? 1 : 0].id,
+    supplyType: x.make ? 'Make' : 'Buy', mfgType: x.cat === 'KIT' ? 'Assembly' : 'Discrete',
+    planningMethod: service ? 'None' : x.make ? 'MRP' : x.cost > 500 ? 'Min-Max' : 'Reorder Point', plannerId: service ? null : planners[i % planners.length],
+    safetyStock: service ? 0 : Math.max(1, Math.round(200 / Math.max(x.cost, 1))), reorderPoint: service ? null : Math.max(2, Math.round(800 / Math.max(x.cost, 1))),
+    maxQty: service ? null : Math.max(4, Math.round(2400 / Math.max(x.cost, 1))),
+    purchLeadDays: service ? null : 14, avgCost: service ? null : Math.round(x.cost * (0.97 + (i % 5) * 0.015) * 100) / 100,
+    lastPurchCost: service || x.make ? null : x.cost, costingLotSize: 1,
+  } satisfies Partial<ReleasedProduct>);
+  if (x.make) Object.assign(d, { defaultBomId: BOM_IDS(x.make.bom), defaultRouteId: id(ROUTES, x.make.route), prodLeadDays: x.make.lead,
+    prodSchedulerId: id(SCHEDULERS, x.cat === 'KIT' ? 'POOL-PACK' : 'POOL-ASM'), flushPrinciple: 'Finish' });
   x.extra?.(d);
-  if (d.valuationMethod === 'Standard') for (const s of Object.values(d.sites)) s.standardCost = x.cost;
+  if (d.valuationMethod === 'Standard') d.standardCost = x.cost;
   // Variants: numbers and names from the rule
   const order = ['Size', 'Color', 'Style', 'Config', 'Version'] as VariantDimension[];
   for (const v of d.variants) { v.variantCode = variantCode(code, v.dims, order.filter((o) => v.dims[o])); v.variantName = variantName(d.variantNameRule, d.productName, v.dims); }

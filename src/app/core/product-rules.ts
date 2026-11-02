@@ -7,8 +7,8 @@ import {
   companyFacts, dimsOfGroup, isLeaf, lookup, COMPANY_MAP, sitesOf, HS_CODES, DG_CODES,
 } from './product-masters';
 import {
-  FIELDS, FIELD_MAP, type FieldDef, GRIDS, LIFECYCLE, type Lifecycle, type ReleasedProduct, SECTIONS, type SectionId, SITE_KEYS,
-  type SiteData, VARIANT_STATUS, getVal, iso,
+  FIELDS, FIELD_MAP, type FieldDef, GRIDS, LIFECYCLE, type Lifecycle, type ReleasedProduct, SECTIONS, type SectionId,
+  VARIANT_STATUS, getVal, iso,
 } from './product-data';
 
 export interface ProductRef {
@@ -41,8 +41,8 @@ export function withCheckDigit(body: string): string {
 
 /* ---------------- Facts the rules use ---------------- */
 const isService = (d: ReleasedProduct) => d.productType === 'Service';
-const isMake = (s: SiteData) => s.supplyType === 'Make' || s.supplyType === 'Both';
-const isBuy = (s: SiteData) => s.supplyType === 'Buy' || s.supplyType === 'Both';
+const isMake = (d: ReleasedProduct) => d.supplyType === 'Make' || d.supplyType === 'Both';
+const isBuy = (d: ReleasedProduct) => d.supplyType === 'Buy' || d.supplyType === 'Both';
 /** Retail or finished goods need barcodes. */
 export const isRetail = (d: ReleasedProduct) => d.itemCategoryCode === 'FG' || d.salesChannels.some((c) => c === 'POS' || c === 'B2C' || c === 'eCommerce');
 /** Imported (main vendor abroad) or exported (Export channel): customs data required. */
@@ -77,11 +77,10 @@ export function sectionShown(id: SectionId, d: ReleasedProduct): boolean {
   return !(isService(d) && HIDDEN_FOR_SERVICE.includes(id));
 }
 
-/** Whether a field shows, given the other values (site-level ones use that site). */
-export function shown(key: string, d: ReleasedProduct, site: string): boolean {
+/** Whether a field shows, given the other values. */
+export function shown(key: string, d: ReleasedProduct): boolean {
   const f = FIELD_MAP.get(key);
   if (!f || f.kind === 'hidden' || !sectionShown(f.section, d)) return false;
-  const s = d.sites[site];
   switch (key) {
     case 'abcClass': return !isService(d);
     case 'unNumber': return d.isHazardous;
@@ -89,11 +88,11 @@ export function shown(key: string, d: ReleasedProduct, site: string): boolean {
     case 'configModelId': return d.isVariantMaster && d.variantTech === 'Rule-based';
     case 'batchSeqId': return d.isStocked && d.isBatchTracked;
     case 'returnDays': return d.isSellable && d.isReturnable;
-    case 'defaultBomId': case 'defaultRouteId': case 'prodLeadDays': case 'prodSchedulerId': return !!s && isMake(s);
-    case 'cobyRole': return !!s && s.mfgType === 'Process';
-    case 'reorderPoint': return !!s && (s.planningMethod === 'Reorder Point' || s.planningMethod === 'Min-Max');
-    case 'maxQty': return !!s && s.planningMethod === 'Min-Max';
-    case 'plannerId': case 'safetyStock': case 'fixedOrderQty': return !!s && s.planningMethod !== 'None';
+    case 'defaultBomId': case 'defaultRouteId': case 'prodLeadDays': case 'prodSchedulerId': return isMake(d);
+    case 'cobyRole': return d.mfgType === 'Process';
+    case 'reorderPoint': return (d.planningMethod === 'Reorder Point' || d.planningMethod === 'Min-Max');
+    case 'maxQty': return d.planningMethod === 'Min-Max';
+    case 'plannerId': case 'safetyStock': case 'fixedOrderQty': return d.planningMethod !== 'None';
     case 'replacedById': return ['Phase-Out', 'Obsolete', 'Archived'].includes(d.lifecycleStatus) || d.replacedById != null;
     case 'firstTransactionAt': return !!d.firstTransactionAt;
   }
@@ -118,9 +117,8 @@ export function gridShown(key: string, d: ReleasedProduct): boolean {
 }
 
 /* ---------------- Required ---------------- */
-export function required(key: string, d: ReleasedProduct, site: string): boolean {
-  if (!shown(key, d, site)) return false;
-  const s = d.sites[site];
+export function required(key: string, d: ReleasedProduct): boolean {
+  if (!shown(key, d)) return false;
   switch (key) {
     case 'productName': case 'productType': case 'productSubtype': case 'itemCategoryCode': case 'ownerCompanyId': case 'baseUom': case 'categoryId': case 'effFrom':
       return true;
@@ -137,17 +135,17 @@ export function required(key: string, d: ReleasedProduct, site: string): boolean
     case 'configModelId': return d.variantTech === 'Rule-based';
     case 'storageDimGroupId': return d.isStocked;
     case 'batchSeqId': return d.isBatchTracked;
-    case 'shelfLifeDays': return d.isStocked && ((d.isBatchTracked && isPerishable(d)) || Object.values(d.sites).some((x) => x.pickingStrategy === 'FEFO'));
+    case 'shelfLifeDays': return d.isStocked && ((d.isBatchTracked && isPerishable(d)) || d.pickingStrategy === 'FEFO');
     case 'purchaseUom': case 'purchTaxGroupId': return d.isPurchasable;
     case 'purchCurrency': return d.isPurchasable && d.stdPurchPrice != null;
-    case 'purchLeadDays': return !!s && s.planningMethod === 'MRP' && isBuy(s) && d.isPurchasable;
+    case 'purchLeadDays': return d.planningMethod === 'MRP' && isBuy(d) && d.isPurchasable;
     case 'salesUom': case 'baseSalesPrice': case 'salesTaxGroupId': return d.isSellable;
-    case 'defaultBomId': case 'defaultRouteId': return !!s && isMake(s);
-    case 'prodLeadDays': return !!s && isMake(s) && s.planningMethod === 'MRP';
+    case 'defaultBomId': case 'defaultRouteId': return isMake(d);
+    case 'prodLeadDays': return isMake(d) && d.planningMethod === 'MRP';
     case 'revision': return companyFacts(d.company).ecm && !isService(d);
     case 'standardCost': return d.valuationMethod === 'Standard';
     case 'planningMethod': return d.isStocked;
-    case 'plannerId': return !!s && s.planningMethod !== 'None';
+    case 'plannerId': return d.planningMethod !== 'None';
     case 'reorderPoint': return true;
     case 'maxQty': return true;
   }
@@ -177,8 +175,7 @@ const LOCK_KEYS = ['productCode', 'baseUom', 'isBatchTracked', 'serialControl', 
 
 /* ---------------- Validation ---------------- */
 export interface Problems { errors: Record<string, string>; warnings: Record<string, string> }
-/** Error keys: a field key; a site field on another site is `key@siteId`; grid rows are `grid.index` (e.g. vendors.2). */
-export const siteKey = (key: string, site: string, active: string) => (site === active ? key : `${key}@${site}`);
+/** Error keys: a field key, or `grid.index` for grid rows (e.g. vendors.2). */
 
 const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 const decimals = (n: number) => { const s = String(n); const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
@@ -222,32 +219,23 @@ export const CORE_REQUIRED = new Set(['productName', 'productType', 'productSubt
 
 const STATUS_RANK: Record<string, number> = { Active: 3, 'Phase-Out': 2, 'In Review': 1, Draft: 1, Blocked: 0, Obsolete: 0, Archived: 0 };
 
-/** All problems with a product, for every site of its company. */
-export function productProblems(d: ReleasedProduct, ctx: RuleContext, activeSite = ''): Problems {
+/** All problems with a product as released to its company. */
+export function productProblems(d: ReleasedProduct, ctx: RuleContext): Problems {
   const e: Record<string, string> = {};
   const w: Record<string, string> = {};
-  const sites = Object.keys(d.sites);
-  const active = activeSite || sites[0] || '';
-  const siteName = (id: string) => lookup(Number(id))?.code ?? id;
   const strict = d.lifecycleStatus !== 'Draft';
 
   // Field-level: required, format, range
   for (const f of FIELDS) {
-    if (f.kind === 'hidden') continue;
-    const forSites = SITE_KEYS.has(f.key) ? sites : [active];
-    for (const site of forSites) {
-      if (!shown(f.key, d, site)) continue;
-      const v = getVal(d, f.key, site);
-      const k = SITE_KEYS.has(f.key) ? siteKey(f.key, site, active) : f.key;
-      const where = SITE_KEYS.has(f.key) && site !== active ? ` (site ${siteName(site)})` : '';
-      if (required(f.key, d, site) && isEmpty(v) && !['readonly', 'progress', 'code'].includes(f.kind)) {
-        // A draft can be saved incomplete (completeness gates Submit); once submitted, every mandatory field must stay filled.
-        if (strict || CORE_REQUIRED.has(f.key)) e[k] = `${f.label} is required${where}.`;
-        continue;
-      }
-      const bad = checkValue(f, v, d, ctx);
-      if (bad) e[k] = bad.replace(/\.$/, `${where}.`);
+    if (f.kind === 'hidden' || !shown(f.key, d)) continue;
+    const v = getVal(d, f.key);
+    if (required(f.key, d) && isEmpty(v) && !['readonly', 'progress', 'code'].includes(f.kind)) {
+      // A draft can be saved incomplete (completeness gates Submit); once submitted, every mandatory field must stay filled.
+      if (strict || CORE_REQUIRED.has(f.key)) e[f.key] = `${f.label} is required.`;
+      continue;
     }
+    const bad = checkValue(f, v, d, ctx);
+    if (bad) e[f.key] = bad;
   }
 
   // 1. General
@@ -366,34 +354,29 @@ export function productProblems(d: ReleasedProduct, ctx: RuleContext, activeSite
   if (d.isStocked && isService(d)) e['isStocked'] = 'Services are not stocked.';
   if (d.shelfLifeDays != null && d.minRemShelfDays != null && d.minRemShelfDays > d.shelfLifeDays) e['minRemShelfDays'] = 'Minimum remaining shelf life can’t be longer than the shelf life.';
   if (d.allowNegative && ctx.role !== 'superadmin' && !(ctx.original?.allowNegative)) e['allowNegative'] = 'Only a Super Admin can allow negative stock.';
-  for (const site of sites) {
-    const s = d.sites[site];
-    const k = (x: string) => siteKey(x, site, active);
-    const where = site === active ? '' : ` (site ${siteName(site)})`;
-    if (d.isStocked) {
-      if (s.pickingStrategy === 'FEFO' && d.shelfLifeDays == null) e[k('pickingStrategy')] = `FEFO picking needs a shelf life${where}.`;
-      const wh = lookup(s.defaultWhId);
-      if (s.defaultWhId != null && Number(wh?.attrs?.['site']) !== Number(site)) e[k('defaultWhId')] = `The default warehouse must belong to this site${where}.`;
-      if (s.defaultLocId != null) {
-        const loc = lookup(s.defaultLocId);
-        if (s.defaultWhId == null) e[k('defaultLocId')] = `Choose the default warehouse first${where}.`;
-        else if (Number(loc?.attrs?.['warehouse']) !== s.defaultWhId) e[k('defaultLocId')] = `The default location must be in the default warehouse${where}.`;
-      }
-      if (s.isPhantom) e[k('isPhantom')] = `Phantom items are never stocked: clear Stocked Item first${where}.`;
+  if (d.isStocked) {
+    if (d.pickingStrategy === 'FEFO' && d.shelfLifeDays == null) e['pickingStrategy'] = 'FEFO picking needs a shelf life.';
+    const wh = lookup(d.defaultWhId);
+    if (d.defaultWhId != null && !sitesOf(d.company).some((x) => x.id === Number(wh?.attrs?.['site']))) e['defaultWhId'] = `The default warehouse must belong to ${d.company}.`;
+    if (d.defaultLocId != null) {
+      const loc = lookup(d.defaultLocId);
+      if (d.defaultWhId == null) e['defaultLocId'] = 'Choose the default warehouse first.';
+      else if (Number(loc?.attrs?.['warehouse']) !== d.defaultWhId) e['defaultLocId'] = 'The default location must be in the default warehouse.';
     }
-    // 8. Manufacturing
-    if (!isService(d)) {
-      if (isMake(s)) {
-        const bom = lookup(s.defaultBomId);
-        if (bom && bom.attrs?.['status'] !== 'Approved') e[k('defaultBomId')] = `${bom.code} is ${String(bom.attrs?.['status'] ?? 'not approved').toLowerCase()}: choose an approved BOM${where}.`;
-      }
-      if (s.cobyRole !== 'None' && s.mfgType !== 'Process') e[k('cobyRole')] = `Co- and by-products are for process manufacturing only${where}.`;
-    }
-    // 9. Planning
-    if (s.planningMethod === 'Min-Max' && s.maxQty != null && s.reorderPoint != null && !(s.maxQty > s.reorderPoint)) e[k('maxQty')] = `Max Qty must be greater than the minimum${where}.`;
-    // 10. Site status can't be less restrictive than the global status
-    if (['Blocked', 'Obsolete', 'Archived'].includes(d.lifecycleStatus) && s.siteStatus !== 'Inherit') e[k('siteStatus')] = `The product is ${d.lifecycleStatus.toLowerCase()} everywhere, so the site can only inherit that${where}.`;
+    if (d.isPhantom) e['isPhantom'] = 'Phantom items are never stocked: clear Stocked Item first.';
   }
+  // 8. Manufacturing
+  if (!isService(d)) {
+    if (isMake(d)) {
+      const bom = lookup(d.defaultBomId);
+      if (bom && bom.attrs?.['status'] !== 'Approved') e['defaultBomId'] = `${bom.code} is ${String(bom.attrs?.['status'] ?? 'not approved').toLowerCase()}: choose an approved BOM.`;
+    }
+    if (d.cobyRole !== 'None' && d.mfgType !== 'Process') e['cobyRole'] = 'Co- and by-products are for process manufacturing only.';
+  }
+  // 9. Planning
+  if (d.planningMethod === 'Min-Max' && d.maxQty != null && d.reorderPoint != null && !(d.maxQty > d.reorderPoint)) e['maxQty'] = 'Max Qty must be greater than the minimum.';
+  // 10. The company status can't be less restrictive than the global status
+  if (['Blocked', 'Obsolete', 'Archived'].includes(d.lifecycleStatus) && d.companyStatus !== 'Inherit') e['companyStatus'] = `The product is ${d.lifecycleStatus.toLowerCase()} everywhere, so ${d.company} can only inherit that.`;
 
   // 6. Procurement
   if (d.isPurchasable) {
@@ -428,8 +411,8 @@ export function productProblems(d: ReleasedProduct, ctx: RuleContext, activeSite
   // Locked fields can't change
   if (ctx.original) {
     for (const key of LOCK_KEYS) {
-      const before = getVal(ctx.original, key, active);
-      const after = getVal(d, key, active);
+      const before = getVal(ctx.original, key);
+      const after = getVal(d, key);
       const reason = lockReason(key, ctx.original, ctx.role);
       if (reason && JSON.stringify(before ?? null) !== JSON.stringify(after ?? null) && !['lifecycleStatus', 'versionNo', 'productCode'].includes(key)) e[key] = `${FIELD_MAP.get(key)!.label}: ${reason}`;
     }
@@ -444,19 +427,16 @@ export function productProblems(d: ReleasedProduct, ctx: RuleContext, activeSite
 }
 
 /* ---------------- Completeness ---------------- */
-/** Share of mandatory fields that are filled (all sites), plus what is missing. */
-export function completeness(d: ReleasedProduct): { pct: number; filled: number; total: number; missing: { key: string; label: string; section: SectionId; site?: string }[] } {
+/** Share of mandatory fields that are filled, plus what is missing. */
+export function completeness(d: ReleasedProduct): { pct: number; filled: number; total: number; missing: { key: string; label: string; section: SectionId }[] } {
   let total = 0; let filled = 0;
-  const missing: { key: string; label: string; section: SectionId; site?: string }[] = [];
-  const sites = Object.keys(d.sites);
+  const missing: { key: string; label: string; section: SectionId }[] = [];
   for (const f of FIELDS) {
     if (['hidden', 'code', 'readonly', 'progress', 'status', 'datetime'].includes(f.kind)) continue;
-    for (const site of SITE_KEYS.has(f.key) ? sites : [sites[0] ?? '']) {
-      if (!required(f.key, d, site)) continue;
-      total++;
-      if (isEmpty(getVal(d, f.key, site))) missing.push({ key: f.key, label: f.label, section: f.section, ...(SITE_KEYS.has(f.key) ? { site } : {}) });
-      else filled++;
-    }
+    if (!required(f.key, d)) continue;
+    total++;
+    if (isEmpty(getVal(d, f.key))) missing.push({ key: f.key, label: f.label, section: f.section });
+    else filled++;
   }
   for (const a of templateOf(d)) {
     if (!a.required) continue;
@@ -539,7 +519,7 @@ function setStatus(d: ReleasedProduct, to: Lifecycle, eff: string, approved: boo
   d.statusEffDate = eff;
   if (approved) { d.versionNo += 1; d.submittedBy = ''; }
   if (to === 'Draft') d.submittedBy = '';
-  if (['Blocked', 'Obsolete', 'Archived'].includes(to)) for (const s of Object.values(d.sites)) s.siteStatus = 'Inherit';
+  if (['Blocked', 'Obsolete', 'Archived'].includes(to)) d.companyStatus = 'Inherit';
   for (const v of d.variants) if (v.variantStatus !== 'Inherit' && (STATUS_RANK[v.variantStatus] ?? 0) > (STATUS_RANK[to] ?? 0)) v.variantStatus = 'Inherit';
 }
 /** Applies a scheduled status change once its date arrives. Returns true when something changed. */
@@ -565,7 +545,7 @@ export function normalize(d: ReleasedProduct, uomToBase = (c: string) => UOM_MAP
     }
   }
   if (d.productType === 'Service') d.isStocked = false;
-  if (!d.isStocked) for (const s of Object.values(d.sites)) { if (d.productType === 'Service') s.isPhantom = false; }
+  if (d.productType === 'Service') d.isPhantom = false;
   d.completenessPct = completeness(d).pct;
 }
 
@@ -589,4 +569,3 @@ export const parseReleaseId = (id: string): { company: string; code: string } | 
 };
 
 export { SECTIONS, LIFECYCLE, DIMENSION_VALUES, sitesOf };
-export type { SiteData };

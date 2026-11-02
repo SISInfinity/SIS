@@ -9,23 +9,14 @@
     </ng-container>
   </inf-page-header>
 
-  <!-- Company and site context -->
+  <!-- Company context -->
   <div class="rp-context card">
     <label class="rp-ctx"><span>Company</span>
       <select (change)="setCompany($any($event.target).value)" aria-label="Company">
         @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
       </select>
     </label>
-    <label class="rp-ctx"><span>Site</span>
-      <select (change)="setSite($any($event.target).value)" aria-label="Site" [disabled]="!sites().length">
-        @for (s of sites(); track s.id) { <option [value]="s.id" [selected]="'' + s.id === site()">{{ s.code }} · {{ s.name }}</option> }
-        @empty { <option>No sites</option> }
-      </select>
-    </label>
-    <div class="rp-levels" aria-label="Data levels">
-      <span class="muted">Data level:</span>
-      @for (l of levels; track l[0]) { <span class="rp-level"><span class="lvl lvl-{{ l[1].toLowerCase() }}">{{ l[0] }}</span>{{ l[1] }}<span class="muted"> · {{ l[2] }}</span></span> }
-    </div>
+    <p class="rp-ctx-note muted"><inf-icon name="info" [size]="13" />Base details are shared by every company. Fields marked <span class="co-badge">{{ company() }}</span> (price, tax, stock, sales and purchasing) belong to {{ company() }} only.</p>
   </div>
 
   <!-- Action bar -->
@@ -145,8 +136,8 @@
             <span class="muted">{{ complete().filled }} of {{ complete().total }} mandatory fields</span>
             @if (complete().missing.length) {
               <div class="rp-missing">
-                @for (m of complete().missing.slice(0, 5); track m.key + (m.site || '')) {
-                  <button type="button" class="chip chip-missing" (click)="goToMissingItem(m)">{{ m.label }}@if (m.site && m.site !== site()) { ({{ lookupName(m.site) }})}</button>
+                @for (m of complete().missing.slice(0, 5); track m.key) {
+                  <button type="button" class="chip chip-missing" (click)="goToMissingItem(m)">{{ m.label }}</button>
                 }
                 @if (complete().missing.length > 5) { <span class="muted">+{{ complete().missing.length - 5 }} more</span> }
               </div>
@@ -167,13 +158,6 @@
             <label for="rp-reason">This product is {{ d.lifecycleStatus }}. Give a reason for your change (saved with the version history).</label>
             <textarea id="rp-reason" rows="2" maxlength="500" [value]="d.changeReason" (input)="d.changeReason = $any($event.target).value; changed()" [attr.aria-invalid]="!!err('changeReason')" placeholder="For example: corrected net weight after re-weighing"></textarea>
             @if (err('changeReason')) { <span class="field-error">{{ err('changeReason') }}</span> }
-          </div>
-        }
-        @if (submitted() && otherSiteErrors().length) {
-          <div class="banner tone-warning" role="alert">
-            <inf-icon name="alert" [size]="16" />
-            <span>Other sites need attention: @for (x of otherSiteErrors().slice(0, 3); track x.key) {<b>{{ lookupName(x.site) }}</b>: {{ x.msg }} }</span>
-            <button type="button" class="btn btn-ghost btn-sm" (click)="setSite(otherSiteErrors()[0].site)">Show {{ lookupName(otherSiteErrors()[0].site) }}</button>
           </div>
         }
         @if (warnings().length) {
@@ -199,17 +183,17 @@
               <div class="ftab-body" [id]="'rpb-' + s.id">
                 <div class="fgroups">
                   @for (g of layout().get(s.id) ?? []; track g.name) {
-                    <fieldset class="fgroup"><legend>{{ g.name }}</legend>
+                    <fieldset class="fgroup" [class.co-group]="g.company"><legend>{{ g.name }}@if (g.company) {<span class="co-badge" [attr.title]="'Set for ' + d.company + ' only'">{{ d.company }}</span>}</legend>
                       @for (f of g.fields; track f.key) {
                         <inf-pfield [attr.data-key]="f.key" [f]="f" [value]="v(f)" [editing]="editing()" [lockReason]="lock(f)" [required]="req(f)" [error]="err(f.key)" [warning]="warn(f.key)"
-                          [options]="opts(f)" [unit]="unitFor(f)" [siteLabel]="siteLabel(f)" [override]="d.volumeOverride" (valueChange)="set(f, $event)" (auto)="autoVolume()" />
+                          [options]="opts(f)" [unit]="unitFor(f)" [override]="d.volumeOverride" (valueChange)="set(f, $event)" (auto)="autoVolume()" />
                       }
                     </fieldset>
                   }
                   @if (s.id === 'general') {
                     <fieldset class="fgroup rp-image-group"><legend>Image</legend>
                       <div class="cfield field pfield wide" data-key="imageRef">
-                        <div class="pf-head"><span class="cf-label">Product Image</span><span class="lvl lvl-global" title="Global: the same for every company">G</span></div>
+                        <div class="pf-head"><span class="cf-label">Product Image</span></div>
                         <div class="rp-image" [class.drop]="dropOver() === 'image'" (dragover)="dragOver('image', $event)" (dragleave)="dropOver.set(null)" (drop)="dropImage($event)">
                           @if (shownImage()) { <img [src]="shownImage()" [alt]="d.productName" /> } @else { <span class="img-empty"><inf-icon name="image" [size]="22" /><span>{{ editing() ? 'Drop a JPG or PNG here' : 'No image' }}</span></span> }
                         </div>
@@ -230,7 +214,7 @@
                   <div class="rp-grid" [attr.data-key]="g.key">
                     <div class="rp-grid-head">
                       <h3>{{ g.label }}</h3>
-                      <span class="lvl lvl-{{ g.level.toLowerCase() }}" [attr.title]="g.level + ' level'">{{ g.level[0] }}</span>
+                      @if (g.level === 'Company') { <span class="co-badge" [attr.title]="'Set for ' + d.company + ' only'">{{ d.company }}</span> }
                       <span class="cf-hint">{{ g.rule }}</span>
                       @if (err(g.key)) { <span class="field-error">{{ err(g.key) }}</span> }
                     </div>
@@ -279,7 +263,7 @@
                       @case ('variants') {
                         @if (editing()) { <button type="button" class="btn btn-secondary btn-sm rp-gen" (click)="generateVariants()"><inf-icon name="grid" [size]="14" /> Generate variants from allowed values</button> }
                         <div class="sub-grid-wrap"><table class="sub-grid">
-                          <thead><tr><th>Variant Number</th><th>Values</th><th>Variant Name</th><th>Variant GTIN</th><th>Status</th><th class="r">Price adj. <span class="lvl lvl-company">C</span></th><th class="r">Weight</th>@if (editing() && d.lifecycleStatus === 'Draft') {<th><span class="sr-only">Remove</span></th>}</tr></thead>
+                          <thead><tr><th>Variant Number</th><th>Values</th><th>Variant Name</th><th>Variant GTIN</th><th>Status</th><th class="r">Price adj. <span class="co-badge" [attr.title]="'Set for ' + d.company + ' only'">{{ d.company }}</span></th><th class="r">Weight</th>@if (editing() && d.lifecycleStatus === 'Draft') {<th><span class="sr-only">Remove</span></th>}</tr></thead>
                           <tbody>
                             @for (row of d.variants; track row.id; let i = $index) {
                               <tr [class.invalid]="!!err('variants.' + i)">
@@ -457,7 +441,7 @@
     <div class="rp-scrim" (click)="releaseOpen.set(false)"></div>
     <div class="rp-dialog card" role="dialog" aria-modal="true" aria-labelledby="rp-rel-title">
       <h2 id="rp-rel-title">Release {{ draft()?.productCode }} to another company</h2>
-      <p class="muted">Global values are shared. Company and site values start from the new company's defaults: currency, shipping site, prices and the vendor list are set there.</p>
+      <p class="muted">Base details are shared. Price, tax, stock, purchasing, planning and costing start from the new company's defaults and are set there.</p>
       <label class="cfield field">
         <span class="cf-label">Company</span>
         <select (change)="releaseTo.set($any($event.target).value)">

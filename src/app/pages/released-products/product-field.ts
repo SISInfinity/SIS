@@ -8,12 +8,6 @@ import { StatusPillComponent } from '../../shared/status-pill';
 export interface Opt { value: string | number; label: string; group?: string }
 let seq = 0;
 
-const LEVEL_HELP: Record<string, string> = {
-  Global: 'Global: the same for every company',
-  Company: 'Company: set per company the product is released to',
-  Site: 'Site: set per site',
-  Warehouse: "Warehouse: set for the site's default warehouse",
-};
 
 /** Escapes text and applies a little formatting: **bold**, _italic_ and "- " bullets. */
 export function miniMarkdown(text: string): string {
@@ -32,7 +26,7 @@ export function miniMarkdown(text: string): string {
 
 /**
  * One product field. Read mode shows the formatted value; edit mode shows the control for the field's kind.
- * Shows the data level, the rule as help, and any error or warning.
+ * Shows the rule as help, and any error or warning.
  */
 @Component({
   selector: 'inf-pfield',
@@ -40,8 +34,6 @@ export function miniMarkdown(text: string): string {
   template: `
     <div class="pf-head">
       <label class="cf-label" [attr.for]="fid">{{ f().label }}@if (required() && editable()) {<span class="req" aria-hidden="true">*</span>}</label>
-      <span class="lvl lvl-{{ f().level.toLowerCase() }}" [attr.title]="levelHelp()" [attr.aria-label]="levelHelp()">{{ f().level === 'Warehouse' ? 'WH' : f().level[0] }}</span>
-      @if (siteLabel()) { <span class="pf-site">{{ siteLabel() }}</span> }
     </div>
     @if (!editable()) {
       @switch (f().kind) {
@@ -156,7 +148,6 @@ export class ProductFieldComponent {
   readonly warning = input('');
   readonly options = input<Opt[]>([]);
   readonly unit = input('');
-  readonly siteLabel = input('');
   readonly override = input(false);
   readonly valueChange = output<unknown>();
   /** Calculated fields: go back to the automatic value. */
@@ -164,7 +155,6 @@ export class ProductFieldComponent {
 
   protected fid = `pf-${++seq}`;
   protected editable = computed(() => this.editing() && !this.lockReason());
-  protected levelHelp = computed(() => LEVEL_HELP[this.f().level]);
   protected mono = computed(() => ['code', 'gtin'].includes(this.f().kind) || ['hsCode', 'mfrPartNo', 'legacyCode'].includes(this.f().key));
   protected isNumber = computed(() => ['int', 'decimal', 'currency', 'percent'].includes(this.f().kind));
   protected step = computed(() => { const s = this.f().scale ?? 0; return s ? String(10 ** -Math.min(s, 4)) : '1'; });

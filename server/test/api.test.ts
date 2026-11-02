@@ -318,9 +318,9 @@ describe('released products', () => {
   it('stores every specified column in the product tables', async () => {
     const { FIELDS } = await import('../../src/app/core/product-data');
     const { rows } = await db.query<{ table_name: string; column_name: string }>(
-      `SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('product', 'product_company', 'product_site')`);
+      `SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('product', 'product_company')`);
     const has = (t: string, c: string) => rows.some((r) => r.table_name === t && r.column_name === c);
-    const table = { Global: 'product', Company: 'product_company', Site: 'product_site', Warehouse: 'product_site' } as const;
+    const table = { Global: 'product', Company: 'product_company' } as const;
     const missing = FIELDS.filter((f) => !has(table[f.level], f.col)).map((f) => `${table[f.level]}.${f.col}`);
     assert.deepEqual(missing, []);
   });
@@ -337,14 +337,15 @@ describe('released products', () => {
     }
   });
 
-  it('lists per company and reads global, company and site values', async () => {
+  it('lists per company and reads global and company values', async () => {
     const ae01 = await call('GET', '/api/released-products?company=AE01', { token: admin });
     assert.equal(ae01.status, 200);
     assert.ok(ae01.body.rows.length >= 22);
     assert.equal((await call('GET', '/api/released-products?company=SA01', { token: admin })).body.rows.length, 5);
     const d = await get('AE01', 'TRD-000013'); // LED panel
     assert.equal(d.productName, 'LED panel 60x60');
-    assert.equal(Object.keys(d.sites).length, 2);
+    assert.equal(d.pickingStrategy, 'FIFO');
+    assert.ok(d.defaultWhId);
     assert.equal(d.vendors.length, 1);
     assert.equal(d.attributes.watts, '40');
     assert.deepEqual(d.salesChannels, ['B2B', 'B2C', 'eCommerce']);
@@ -395,6 +396,12 @@ describe('released products', () => {
     const ae02 = await get('AE02', 'TRD-000013');
     assert.equal(ae02.baseSalesPrice, 95);
     assert.equal(ae02.netWeight, 2.7);
+    // Stock and purchasing setup are company values too.
+    const reorder = await call('PUT', '/api/released-products/AE02/TRD-000013', { token: admin, body: { ...ae02, reorderPoint: 77, purchMoq: 5, changeReason: 'AE02 stock levels' } });
+    assert.equal(reorder.status, 200, JSON.stringify(reorder.body));
+    const ae01 = await get('AE01', 'TRD-000013');
+    assert.notEqual(ae01.reorderPoint, 77);
+    assert.notEqual(ae01.purchMoq, 5);
     // The generic records API refuses these rows.
     assert.equal((await call('PUT', '/api/modules/product-management/pages/released-products/records/AE01-TRD-000013', { token: admin, body: { name: 'x' } })).status, 400);
   });
@@ -430,7 +437,9 @@ describe('released products', () => {
     assert.equal(r.status, 201);
     assert.equal(r.body.company, 'OM01');
     assert.equal(r.body.purchCurrency, 'OMR');
-    assert.equal(Object.keys(r.body.sites).length, 1);
+    assert.equal(r.body.defaultWhId, null); // warehouse, prices and vendors start fresh in the new company
+    assert.equal(r.body.vendors.length, 0);
+    assert.equal(r.body.netWeight, 2.7); // base details are global
     assert.equal((await call('POST', '/api/released-products/TRD-000013/release', { token: admin, body: { company: 'OM01' } })).status, 409);
     assert.equal((await call('DELETE', '/api/released-products/AE01/TRD-000013', { token: admin })).status, 400); // active with transactions
   });

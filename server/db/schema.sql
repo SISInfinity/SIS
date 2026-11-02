@@ -130,8 +130,8 @@ CREATE TABLE company_asset (
 
 -- ---------------------------------------------------------------------
 -- Released Products
--- Global values live in `product`, company values in `product_company`,
--- site values (and the warehouse-level default location) in `product_site`.
+-- Product base details are global (`product`); price, tax, stock, sales,
+-- purchasing, planning and costing are per company (`product_company`).
 -- Column names and types follow the product data specification.
 -- ---------------------------------------------------------------------
 
@@ -250,7 +250,7 @@ CREATE UNIQUE INDEX product_gtin_key ON product (primary_gtin) WHERE primary_gti
 CREATE INDEX product_legacy_idx ON product (legacy_code);
 CREATE INDEX product_search_idx ON product USING gin (to_tsvector('simple', coalesce(product_name, '') || ' ' || coalesce(search_name, '') || ' ' || coalesce(tags, '')));
 
--- Values per company the product is released to.
+-- Values per company the product is released to: price, tax, stock, sales, purchasing, planning, production and costing.
 CREATE TABLE product_company (
   product_id            bigint NOT NULL REFERENCES product (product_id) ON DELETE CASCADE,
   company_id            varchar(5) NOT NULL REFERENCES company (id),
@@ -293,19 +293,8 @@ CREATE TABLE product_company (
   posting_group_id      bigint REFERENCES lookup (id),
   cost_group_id         bigint REFERENCES lookup (id),
   profit_center_id      bigint REFERENCES lookup (id),
-  released_at           timestamptz NOT NULL DEFAULT now(),
-  row_version           integer NOT NULL DEFAULT 1,
-  PRIMARY KEY (product_id, company_id)
-);
-CREATE INDEX product_company_company_idx ON product_company (company_id);
-
--- Values per site of the company (and the default location in the site's default warehouse).
-CREATE TABLE product_site (
-  product_id            bigint NOT NULL,
-  company_id            varchar(5) NOT NULL,
-  site_id               bigint NOT NULL REFERENCES lookup (id),
   abc_class             char(1) CHECK (abc_class IN ('A', 'B', 'C')),
-  -- 5. Inventory
+  -- 5. Inventory: warehousing
   picking_strategy      varchar(10) CHECK (picking_strategy IN ('FIFO', 'FEFO', 'LIFO', 'Manual')),
   default_wh_id         bigint REFERENCES lookup (id),
   default_loc_id        bigint REFERENCES lookup (id),
@@ -337,11 +326,13 @@ CREATE TABLE product_site (
   reorder_point         numeric(18,4) CHECK (reorder_point >= 0),
   max_qty               numeric(18,4) CHECK (max_qty >= 0),
   fixed_order_qty       numeric(18,4) CHECK (fixed_order_qty > 0),
-  -- 10. Lifecycle
-  site_status           varchar(25) NOT NULL DEFAULT 'Inherit' CHECK (site_status IN ('Inherit', 'Blocked for purchase', 'Blocked for sales', 'Blocked for production')),
-  PRIMARY KEY (product_id, site_id),
-  FOREIGN KEY (product_id, company_id) REFERENCES product_company (product_id, company_id) ON DELETE CASCADE
+  -- 10. Lifecycle (no less restrictive than the global status)
+  company_status        varchar(25) NOT NULL DEFAULT 'Inherit' CHECK (company_status IN ('Inherit', 'Blocked for purchase', 'Blocked for sales', 'Blocked for production')),
+  released_at           timestamptz NOT NULL DEFAULT now(),
+  row_version           integer NOT NULL DEFAULT 1,
+  PRIMARY KEY (product_id, company_id)
 );
+CREATE INDEX product_company_company_idx ON product_company (company_id);
 
 -- Child tables
 CREATE TABLE product_attribute (

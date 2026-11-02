@@ -155,7 +155,7 @@
   min-height: 34px; display: flex; align-items: center; padding: 0 2px; font-size: var(--fs-md); color: var(--text);
   border-bottom: 1px dashed transparent; word-break: break-word;
 }
-.cf-value.empty { color: var(--text-3); }
+.cf-value.empty { color: var(--text-3); flex-direction: row; align-items: center; gap: 0; padding: 0 2px; text-align: left; }
 .cf-value.mono, .cfield input.mono, .sub-grid .mono { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .co-detail.is-editing .cf-value { color: var(--text-2); border-bottom-color: var(--border); }
 

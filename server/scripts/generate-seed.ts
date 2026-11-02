@@ -17,7 +17,7 @@ import { isMajorPage } from '../../src/app/core/permission-rules';
 import { TODAY } from '../../src/app/core/registry';
 import { DG_CODES, HS_CODES, ITEM_CATEGORIES, LISTS, UOMS, lookupId } from '../../src/app/core/product-masters';
 import { sampleProducts } from '../../src/app/core/product-samples';
-import { COMPANY_COLS, GLOBAL_COLS, SITE_COLS, toDb } from '../src/product-store';
+import { COMPANY_COLS, GLOBAL_COLS, toDb } from '../src/product-store';
 
 const q = (v: unknown) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
 const json = (v: unknown) => `${q(JSON.stringify(v))}::jsonb`;
@@ -124,7 +124,6 @@ for (const d of products) {
     for (const v of d.variants) emit(`INSERT INTO product_variant (product_id, line_id, variant_code, variant_name, variant_gtin, variant_status, variant_weight, dims) VALUES (${id}, ${q(v.id)}, ${q(v.variantCode)}, ${q(v.variantName)}, ${lit(v.variantGtin)}, ${q(v.variantStatus)}, ${lit(v.variantWeight)}, ${json(v.dims)});`);
   }
   ins('product_company', { product_id: id, company_id: d.company, ...Object.fromEntries(COMPANY_COLS.map(([k, c]) => [c, g[k]])) });
-  for (const [site, s] of Object.entries(d.sites)) ins('product_site', { product_id: id, company_id: d.company, site_id: Number(site), ...Object.fromEntries(SITE_COLS.map(([k, c]) => [c, (s as unknown as Record<string, unknown>)[k]])) });
   for (const v of d.variants) ins('product_variant_company', { product_id: id, line_id: v.id, company_id: d.company, variant_price_adj: v.variantPriceAdj ?? 0 });
   for (const r of d.vendors) ins('product_vendor', { product_id: id, company_id: d.company, line_id: r.id, vendor_id: r.vendorId, vendor_item: r.vendorItem, lead_time: r.leadTime, moq: r.moq, price: r.price, ccy: r.ccy, valid_from: r.validFrom, valid_to: r.validTo, priority: r.priority });
 }

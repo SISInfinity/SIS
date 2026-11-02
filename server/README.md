@@ -38,9 +38,8 @@ Tables:
 | `page_sequence` | Next record number per page (P-010028 ...) |
 | `record` | Every list page's rows as JSONB, with version for concurrent edits |
 | `company`, `company_asset` | Companies (details as JSONB) and their logo and banner images |
-| `product` | Released products, global values (one row per product; `product_id` is an identity key, never shown or re-used) |
-| `product_company` | Company values for each company the product is released to |
-| `product_site` | Site values per site of the company, including the default location in the site's default warehouse |
+| `product` | Released products' global base details (one row per product; `product_id` is an identity key, never shown or re-used) |
+| `product_company` | Per company the product is released to: price, tax, stock, sales, purchasing, planning, production and costing |
 | `product_attribute`, `product_cert`, `product_uom_conv`, `product_pack_level`, `variant_dim_value`, `product_variant`, `product_variant_company`, `product_vendor`, `product_doc`, `product_image` | Child grids, the image and versioned attachments |
 | `lookup`, `uom`, `item_category`, `hs_code`, `dg_code` | Master lists behind the product lookups; `item_category.last_number` is the number sequence per category |
 | `audit_log` | Sign-ins, creates, updates, deletes, restores, releases, workflow steps, images and attachments |
@@ -72,13 +71,13 @@ All under `/api`. Everything except sign-in and health needs `Authorization: Bea
 | `GET /companies/:id/logo` · `/banner` | The image itself |
 | `POST /products/release` | `{ ids, company }` → releases Global Products: a product already in Released Products (same name) is released to the company; otherwise a new Draft is created |
 | `GET /released-products?company=AE01` | Products released to a company (number, name, category, status, completeness, price) |
-| `GET /released-products/:company/:code` | One product as released to a company: global, company and site values, child grids, `_version` |
+| `GET /released-products/:company/:code` | One product as released to a company: global base details, that company's values, child grids, `_version` |
 | `GET /released-products/refs` · `/blank?company=` | Every product's identifiers (duplicate checks, Replaced By) · new-product defaults |
 | `POST /released-products` | Create a Draft. The number comes from the Item Category's sequence (FG-000013); Item Category defaults apply |
 | `PUT /released-products/:company/:code` | Update. `_version` gives 409 on a conflict; a change reason is required once the product has left Draft; locked fields are refused |
 | `POST /released-products/:company/:code/transition` | Workflow: `{ action: submit\|approve\|reject\|block\|unblock\|phaseOut\|obsolete\|archive, reason?, effectiveDate?, replacedById? }`. Submit needs 100 % completeness; the submitter can't approve (Super Admin can); a future date schedules the change |
 | `POST /released-products/:company/:code/cancel-schedule` | Cancel a scheduled status change |
-| `POST /released-products/:code/release` | `{ company }`: release an existing product to another company (that company's defaults) |
+| `POST /released-products/:code/release` | `{ company }`: release an existing product to another company; base details are shared, company values start from that company's defaults |
 | `DELETE /released-products/:company/:code` | Drafts without stock transactions only; the last release removes the product |
 | `PUT` · `GET` · `DELETE /released-products/:code/image` | Product image: body is the JPG/PNG (≤ 5 MB, content checked) |
 | `POST /released-products/:code/docs` · `GET` · `DELETE …/docs/:line` | Attachments: body is the file, headers `X-File-Name` and `X-Doc-Type`. Same name again = next version. PDF, image, text, Word, Excel ≤ 10 MB |
