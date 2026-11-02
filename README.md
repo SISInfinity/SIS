@@ -102,6 +102,16 @@ Pages with `advancedGrid: true` (Products, Matrix Products, Released Products) u
 
 A page can list `related` grids for its record page: rows from another page whose `key` equals this record's `match` field. A product record shows **Released to companies**, **Category assignments**, **Bills of materials** and **Operations**; a released product shows the last three. Each is a compact advanced grid, and double-clicking or opening a row goes to that record.
 
+### Action pane and record header
+
+A page can declare `actionPane` (tabs of grouped commands) and `headerFields` (fields summarised at the top of the record). Products uses both:
+
+- **Main commands** stay visible at the start of the pane: New, Edit and Delete on the list; Save, New, Delete and Close on the record. Commands that change data are hidden from view-only users.
+- **Tabs** (Product, Product master, Engineer, Options) open a ribbon of grouped commands. Click the open tab to fold the ribbon away; the choice is remembered on the device. "Find a command" searches every tab.
+- A command either opens a related page (`go: 'bom-mapping'`) or runs a command (`run: 'release'`). Built-in commands are handled by the list and record pages; page-specific ones live in `core/page-actions.ts`.
+- **Release products** adds the selected products (or the open product) to Released Products for AE01 as Draft, skipping ones already released there.
+- The **record header** shows Product number, name, type, subtype, category and status, and updates as you edit.
+
 ### Module menus
 
 By default a module's menus are Transactions, Masters, Inquiries and Setup. A module can define its own menus and their order with `menus`, and each page names its menu in `group`. System administration uses this:

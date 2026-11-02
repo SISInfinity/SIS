@@ -1,13 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
 import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
-import { Row } from '../core/models';
+import { PaneAction, Row } from '../core/models';
+import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { destinationFor } from '../core/workbench.service';
+import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
 import { DataGridComponent } from '../shared/data-grid';
 import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
@@ -15,11 +17,17 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
 /** List page: one template for every entity in every module. */
 @Component({
   selector: 'inf-list-page',
-  imports: [RouterLink, IconComponent, PageHeaderComponent, DataGridComponent],
+  imports: [RouterLink, IconComponent, PageHeaderComponent, DataGridComponent, ActionPaneComponent],
   template: `
     @if (page(); as p) {
-      <div class="page page-list">
+      <div class="page page-list" [class.has-pane]="!!p.actionPane">
+        @if (p.actionPane) {
+          <inf-action-pane [label]="p.name" [tabs]="p.actionPane" [quick]="quick" [context]="paneContext()" (act)="run($event)" />
+        }
         <inf-page-header [crumbs]="crumbs()" [title]="p.name" [favorite]="dest()">
+          @if (p.actionPane) {
+            <ng-container titleExtra><span class="page-count">{{ loading() ? '' : rows().length + ' ' + p.noun + (rows().length === 1 ? '' : 's') }}</span></ng-container>
+          } @else {
           @if (selection().length && canChange()) {
             <button type="button" class="btn btn-danger-ghost" (click)="deleteSelected()" [disabled]="busy()">
               <inf-icon name="trash" [size]="15" /> Delete {{ selection().length }}
@@ -29,8 +37,9 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
           @if (canChange()) {
             <a class="btn btn-primary" [routerLink]="['/m', moduleId(), pageId(), 'new']" title="New (Alt+N)"><inf-icon name="plus" [size]="15" /> New {{ p.noun }}</a>
           }
+          }
         </inf-page-header>
-        @if (!canChange()) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
+        @if (!canChange() && !p.actionPane) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
         <div class="card card-flush grid-card">
           <inf-data-grid [gridId]="moduleId() + '/' + pageId()" [columns]="p.columns" [rows]="rows()" [loading]="loading()" [noun]="p.noun"
             [initialStatus]="status() ?? ''" [advanced]="!!p.advancedGrid" (open)="open($event)" (selectionChange)="selection.set($event)" />
@@ -66,6 +75,15 @@ export class ListPage {
   protected loading = signal(true);
   protected busy = signal(false);
   protected selection = signal<string[]>([]);
+  private grid = viewChild(DataGridComponent);
+
+  /** Main commands, always visible at the start of the action pane. */
+  protected readonly quick: PaneAction[] = [
+    { label: 'New', icon: 'plus', run: 'new', changes: true, primary: true },
+    { label: 'Edit', icon: 'edit', run: 'edit', needsRecord: true },
+    { label: 'Delete', icon: 'trash', run: 'delete', needsRecord: true, changes: true, danger: true },
+  ];
+  protected paneContext = computed<PaneContext>(() => ({ mode: 'list', records: this.selection().length, canChange: this.canChange(), busy: this.busy() || this.loading() }));
 
   constructor() {
     effect(() => {
@@ -88,6 +106,28 @@ export class ListPage {
   }
 
   reload() { this.fetch(this.moduleId(), this.pageId()); }
+
+  /** Commands from the action pane. */
+  async run(a: PaneAction) {
+    if (a.go) { this.router.navigate(['/m', this.moduleId(), a.go]); return; }
+    const selected = this.rows().filter((r) => this.selection().includes(r._id));
+    switch (a.run) {
+      case 'new': this.router.navigate(['/m', this.moduleId(), this.pageId(), 'new']); break;
+      case 'edit': if (selected.length === 1) this.open(selected[0]); break;
+      case 'delete': this.deleteSelected(); break;
+      case 'refresh': this.reload(); break;
+      case 'export': this.grid()?.exportCsv(); break;
+      case 'release': {
+        if (!this.canChange() || !selected.length) return;
+        this.busy.set(true);
+        const res = await releaseProducts(this.data, selected);
+        this.busy.set(false);
+        this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',
+          res.released ? { label: 'Open', run: () => this.router.navigate(['/m', this.moduleId(), 'released-products']) } : undefined);
+        break;
+      }
+    }
+  }
 
   open(r: Row) { this.router.navigate(['/m', this.moduleId(), this.pageId(), r._id]); }
 

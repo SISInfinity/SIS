@@ -66,9 +66,35 @@ export interface PageDef {
   advancedGrid?: boolean;
   /** Related grids shown on the record page, e.g. a product's released companies or BOM lines. */
   related?: readonly RelatedGrid[];
+  /** Tabbed command ribbon shown above the list and the record form. */
+  actionPane?: readonly PaneTab[];
+  /** Fields summarised in the record header strip, in order (keys of `columns`). */
+  headerFields?: readonly string[];
   /** Post-processing hook to keep generated fields consistent (due dates, values, overdue status). */
   derive?: (row: Row, rng: () => number, i: number) => void;
 }
+
+/** A command in a page's action pane. */
+export interface PaneAction {
+  label: string;
+  icon: string;
+  /** Open another page of the same module, e.g. 'bom-mapping'. */
+  go?: string;
+  /** Run a command by id: built-in (new, edit, delete, save, close, refresh, export) or page-specific (release). */
+  run?: string;
+  /** Needs records to act on: the selected rows on a list, the open record on a form. */
+  needsRecord?: boolean;
+  /** Changes data, so it is hidden from people who can only view the page. */
+  changes?: boolean;
+  /** Show on the list only or the record only; both when omitted. */
+  on?: 'list' | 'record';
+  /** Highlight as the main command. */
+  primary?: boolean;
+  /** Destructive command. */
+  danger?: boolean;
+}
+export interface PaneGroup { name: string; actions: readonly PaneAction[]; }
+export interface PaneTab { name: string; groups: readonly PaneGroup[]; }
 
 /** Rows from another page that belong to this record: `page` rows whose `key` equals this record's `match` field. */
 export interface RelatedGrid {

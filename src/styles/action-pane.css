@@ -1,0 +1,71 @@
+/* ---------------- Action pane: main commands, tabs and a ribbon of grouped commands ---------------- */
+.ap {
+  position: sticky; top: 0; z-index: 6; margin: -4px 0 14px; border-radius: var(--r-md);
+  background: var(--glass-strong); border: 1px solid var(--border); box-shadow: var(--shadow-1);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+.ap-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; min-width: 0; }
+.ap-quick { display: flex; align-items: center; gap: 2px; flex: none; }
+.ap-sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; flex: none; }
+.ap-tabs { display: flex; gap: 2px; flex: 0 0 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ap-tabs::-webkit-scrollbar { display: none; }
+.ap-tab {
+  position: relative; flex: none; height: 32px; padding: 0 12px; border-radius: 8px;
+  font-size: var(--fs-sm); font-weight: 550; color: var(--text-2); white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.ap-tab:hover { background: var(--accent-soft); color: var(--text); }
+.ap-tab.on { color: var(--accent-ink); background: var(--accent-soft); }
+.ap-tab.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent); }
+.ap-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.ap-find {
+  display: flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 1 200px; min-width: 34px; height: 32px; padding: 0 10px;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3);
+}
+.ap-find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-2); }
+.ap-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-sm); }
+
+.ap-ribbon { display: flex; align-items: stretch; padding: 6px 4px 4px; border-top: 1px solid var(--border); overflow-x: auto; animation: pop-in var(--t) var(--ease-out); }
+.ap-group { display: flex; flex-direction: column; justify-content: space-between; padding: 0 8px; flex: none; }
+.ap-group + .ap-group { border-left: 1px solid var(--border); }
+.ap-actions { display: flex; gap: 2px; }
+.ap-group-label { margin-top: 2px; font-size: 11px; color: var(--text-3); text-align: center; white-space: nowrap; }
+.ap-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 76px; max-width: 112px; padding: 6px 8px;
+  border-radius: 8px; font-size: 12px; font-weight: 500; line-height: 1.25; text-align: center; color: var(--text-2);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.ap-btn inf-icon { color: var(--accent); }
+.ap-btn small { font-size: 10px; color: var(--text-3); font-weight: 500; }
+.ap-btn:hover:not(:disabled) { background: var(--accent-soft); color: var(--text); }
+.ap-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ap-btn:disabled inf-icon { color: var(--text-3); }
+.ap-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ap-none { margin: 0; padding: 10px 12px; font-size: var(--fs-sm); color: var(--text-3); }
+.ab-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.page-count { font-size: var(--fs-sm); color: var(--text-3); font-weight: 500; }
+
+/* Record header: key fields of the open record at a glance */
+.record-header {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px 20px;
+  padding: 14px 18px; margin-bottom: 14px; border-left: 3px solid var(--accent);
+}
+.rh-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rh-label { font-size: var(--fs-xs); font-weight: 500; color: var(--text-3); }
+.rh-value { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (max-width: 1180px) {
+  /* Secondary main commands go icon-only so every tab stays visible. */
+  .ap-quick .ab-btn:not(.ab-primary) { padding: 0 9px; }
+  .ap-quick .ab-btn:not(.ab-primary) span { display: none; }
+  .ap-tab { padding: 0 10px; }
+}
+@media (max-width: 900px) { .ap-find { display: none; } }
+@media (max-width: 640px) {
+  .ap-bar { flex-wrap: wrap; }
+  .ap-sep { display: none; }
+  .ap-tabs { flex-basis: 100%; order: 2; }
+  .record-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

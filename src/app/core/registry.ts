@@ -1,4 +1,4 @@
-import { ColumnDef, ModuleDef, PageDef, Row } from './models';
+import { ColumnDef, ModuleDef, PageDef, PaneTab, Row } from './models';
 import { POOLS } from './pools';
 
 /* ------------------------------------------------------------------ */
@@ -63,6 +63,67 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /* ------------------------------------------------------------------ */
 /* The 20 modules.                                                     */
 /* ------------------------------------------------------------------ */
+/**
+ * Action pane for products: tabs of grouped commands above the product list and form.
+ * `go` opens a related page; `run` is handled by the page (see core/page-actions.ts).
+ */
+const PRODUCT_PANE: readonly PaneTab[] = [
+  {
+    name: 'Product',
+    groups: [
+      { name: 'Maintain', actions: [
+        { label: 'Release products', icon: 'send', run: 'release', needsRecord: true, changes: true },
+        { label: 'Categories', icon: 'tag', go: 'products-by-category' },
+        { label: 'Unit conversions', icon: 'mapping', go: 'unit-mapping' },
+      ] },
+      { name: 'View', actions: [
+        { label: 'Released products', icon: 'check', go: 'released-products' },
+        { label: 'Lifecycle states', icon: 'refresh', go: 'lifecycle-states' },
+        { label: 'Relationship types', icon: 'endpoint', go: 'relationship-types' },
+      ] },
+    ],
+  },
+  {
+    name: 'Product master',
+    groups: [
+      { name: 'Variants', actions: [{ label: 'Matrix products', icon: 'grid', go: 'matrix-products' }] },
+      { name: 'Matrix type', actions: [
+        { label: 'Colors', icon: 'palette', go: 'colors' },
+        { label: 'Sizes', icon: 'ruler', go: 'sizes' },
+        { label: 'Types', icon: 'designer', go: 'matrix-types' },
+      ] },
+      { name: 'Dimension groups', actions: [
+        { label: 'Product', icon: 'grid', go: 'product-dimensions' },
+        { label: 'Storage', icon: 'warehouse', go: 'storage-dimensions' },
+        { label: 'Tracking', icon: 'badge', go: 'tracking-dimensions' },
+      ] },
+    ],
+  },
+  {
+    name: 'Engineer',
+    groups: [
+      { name: 'Structure', actions: [
+        { label: 'Bills of materials', icon: 'layers', go: 'bom-mapping' },
+        { label: 'Operations', icon: 'settings', go: 'product-operations' },
+      ] },
+      { name: 'Materials', actions: [
+        { label: 'Finish goods', icon: 'boxes', go: 'finished-goods' },
+        { label: 'Raw materials', icon: 'database', go: 'raw-materials' },
+      ] },
+    ],
+  },
+  {
+    name: 'Options',
+    groups: [
+      { name: 'Page options', actions: [
+        { label: 'Refresh', icon: 'refresh', run: 'refresh' },
+        { label: 'Export to CSV', icon: 'download', run: 'export', on: 'list' },
+      ] },
+      { name: 'Reports', actions: [{ label: 'Products report', icon: 'inquiry', go: 'products-report' }] },
+    ],
+  },
+];
+
 export const MODULES: ModuleDef[] = [
   {
     id: 'accounts-payable', name: 'Accounts payable', icon: 'invoice-out',
@@ -609,6 +670,8 @@ export const MODULES: ModuleDef[] = [
       {
         id: 'products', name: 'Products', noun: 'product', group: 'Products', icon: 'boxes', count: 18, titleKey: 'name',
         advancedGrid: true,
+        actionPane: PRODUCT_PANE,
+        headerFields: ['id', 'name', 'type', 'subtype', 'category', 'status'],
         related: [
           { title: 'Released to companies', page: 'released-products', key: 'name', match: 'name', omit: ['name'] },
           { title: 'Category assignments', page: 'products-by-category', key: 'product', match: 'name', omit: ['product'] },

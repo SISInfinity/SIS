@@ -7,6 +7,9 @@
       @else { <a class="btn btn-primary" routerLink="/">Go to Home</a> }
     </div>
   } @else if (page(); as p) {
+    @if (p.actionPane) {
+      <inf-action-pane [label]="p.name" [tabs]="p.actionPane" [quick]="quick" [context]="paneContext()" (act)="run($event)" />
+    }
     <inf-page-header [crumbs]="crumbs()" [title]="loading() ? '' : heading()" [favorite]="dest()">
       <ng-container titleExtra>
         @if (loading()) { <span class="sk sk-title" aria-hidden="true"></span> }
@@ -16,6 +19,7 @@
           @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
         }
       </ng-container>
+      @if (!p.actionPane) {
       @if (!isNew() && canChange()) {
         <button type="button" class="btn btn-danger-ghost" (click)="remove()" [disabled]="loading() || saving()"><inf-icon name="trash" [size]="15" /> Delete</button>
       }
@@ -26,8 +30,21 @@
           <inf-icon name="save" [size]="15" /> {{ saving() ? 'Saving…' : 'Save' }}
         </button>
       }
+      }
     </inf-page-header>
-    @if (!canChange()) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
+    @if (headerFields().length) {
+      <section class="record-header card" aria-label="Summary">
+        @for (f of headerFields(); track f.key) {
+          <div class="rh-field">
+            <span class="rh-label">{{ f.label }}</span>
+            @if (loading()) { <span class="sk" style="width: 80px" aria-hidden="true"></span> }
+            @else if (f.type === 'status') { <span class="rh-value"><inf-status [value]="'' + (f.value ?? '')" /></span> }
+            @else { <span class="rh-value" [class.mono]="f.type === 'id'" [attr.title]="fmt(f.value, f.type)">{{ fmt(f.value, f.type) || '—' }}</span> }
+          </div>
+        }
+      </section>
+    }
+    @if (!canChange() && !p.actionPane) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
 
     @if (confirmLeave()) {
       <div class="banner tone-warning" role="alert">

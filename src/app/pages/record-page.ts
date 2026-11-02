@@ -6,10 +6,12 @@ import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { fmtCell } from '../core/format';
-import { ColumnDef, PageDef, RelatedGrid, Row } from '../core/models';
+import { ColumnDef, PageDef, PaneAction, RelatedGrid, Row } from '../core/models';
+import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
+import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
 import { DataGridComponent } from '../shared/data-grid';
 import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
@@ -21,7 +23,7 @@ interface RelatedView extends RelatedGrid { def: PageDef; columns: ColumnDef[]; 
 /** Record form: header, collapsible sections, validation, keyboard save. */
 @Component({
   selector: 'inf-record-page',
-  imports: [ReactiveFormsModule, RouterLink, IconComponent, PageHeaderComponent, StatusPillComponent, DataGridComponent],
+  imports: [ReactiveFormsModule, RouterLink, IconComponent, PageHeaderComponent, StatusPillComponent, DataGridComponent, ActionPaneComponent],
   templateUrl: './record-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(keydown)': 'onKey($event)' },
@@ -53,6 +55,26 @@ export class RecordPage {
   protected collapsed = signal<Set<string>>(new Set());
   protected form = new FormGroup<Record<string, FormControl>>({});
   protected dirty = signal(false);
+  /** Current form values, kept as a signal so the header strip updates while typing. */
+  protected values = signal<Record<string, unknown>>({});
+
+  /** Main commands, always visible at the start of the action pane. */
+  protected readonly quick: PaneAction[] = [
+    { label: 'Save', icon: 'save', run: 'save', changes: true, primary: true },
+    { label: 'New', icon: 'plus', run: 'new', changes: true },
+    { label: 'Delete', icon: 'trash', run: 'delete', needsRecord: true, changes: true, danger: true },
+    { label: 'Close', icon: 'x', run: 'close' },
+  ];
+  protected paneContext = computed<PaneContext>(() => ({ mode: 'record', records: this.isNew() ? 0 : 1, canChange: this.canChange(), busy: this.loading() || this.saving() }));
+  /** Header strip: the page's chosen fields with their current values. */
+  protected headerFields = computed(() => {
+    const p = this.page(); const v = this.values();
+    if (!p?.headerFields) return [];
+    return p.headerFields.flatMap((k) => {
+      const c = p.columns.find((x) => x.key === k);
+      return c ? [{ key: k, label: c.label, type: c.type, value: v[k] }] : [];
+    });
+  });
   protected fmt = fmtCell;
 
   protected sections = computed<Section[]>(() => {
@@ -117,7 +139,8 @@ export class RecordPage {
     }
     this.form = new FormGroup(controls);
     this.dirty.set(false);
-    this.form.valueChanges.subscribe(() => this.dirty.set(this.form.dirty));
+    this.values.set(this.form.getRawValue());
+    this.form.valueChanges.subscribe(() => { this.dirty.set(this.form.dirty); this.values.set(this.form.getRawValue()); });
   }
 
   /** Rows from related pages that belong to this record (e.g. a product's BOMs), each shown in its own grid. */
@@ -187,6 +210,29 @@ export class RecordPage {
       });
       this.router.navigate(['/m', this.moduleId(), this.pageId()]);
     });
+  }
+
+  /** Commands from the action pane. */
+  async run(a: PaneAction) {
+    if (a.go) { this.router.navigate(['/m', this.moduleId(), a.go]); return; }
+    switch (a.run) {
+      case 'save': this.save(); break;
+      case 'new': this.router.navigate(['/m', this.moduleId(), this.pageId(), 'new']); break;
+      case 'delete': this.remove(); break;
+      case 'close': this.close(); break;
+      case 'refresh':
+        if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+        this.data.loadRecord(this.moduleId(), this.pageId(), this.recordId()).then((r) => r && this.bind(r));
+        break;
+      case 'release': {
+        const r = this.record();
+        if (!r || this.isNew() || !this.canChange()) return;
+        const res = await releaseProducts(this.data, [{ ...r, ...this.form.getRawValue() } as Row]);
+        this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',
+          res.released ? { label: 'Open', run: () => this.router.navigate(['/m', this.moduleId(), 'released-products']) } : undefined);
+        break;
+      }
+    }
   }
 
   close() {
