@@ -6,7 +6,9 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "start:demo": "ng serve --configuration demo",
+    "build:demo": "ng build --configuration demo"
   },
   "private": true,
   "packageManager": "npm@10.9.4",

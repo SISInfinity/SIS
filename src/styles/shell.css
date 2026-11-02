@@ -115,6 +115,12 @@
 /* Popovers & menus */
 .menu-anchor { position: relative; }
 .menu-scrim { position: fixed; inset: 0; z-index: 35; }
+/* An open bar menu (profile, notifications) sits above the AI panel too. */
+.topbar:has(.menu-scrim) { z-index: 75; }
+/* The AI panel is fixed to the window; its host takes no space in the shell grid. */
+inf-ai-panel { display: contents; }
+/* Menus inside the glass top bar can't blur what's behind them, so they get a solid surface. */
+.topbar .menu, .topbar .popover { background: var(--surface); }
 .popover, .menu {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; border-radius: var(--r-md);
   animation: pop-in var(--t) var(--ease-out); transform-origin: top right;

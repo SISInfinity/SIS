@@ -110,6 +110,7 @@ export class LoginPage {
     }
     this.password.set('');
     if (res.reason === 'locked') this.error.set(`Too many failed attempts. Try again in ${res.retryIn} seconds.`);
+    else if (res.reason === 'error') this.error.set(res.message ?? 'Sign-in failed. Try again.');
     else this.error.set(`The username or password is incorrect.${res.attemptsLeft && res.attemptsLeft <= 2 ? ` ${res.attemptsLeft} attempt${res.attemptsLeft === 1 ? '' : 's'} left before a short lockout.` : ''}`);
     setTimeout(() => document.getElementById('login-pass')?.focus());
   }

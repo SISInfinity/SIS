@@ -11,6 +11,11 @@ const RELEASED = 'released-products';
 
 /** Release products to a company: adds them to Released Products as Draft, skipping ones already released there. */
 export async function releaseProducts(data: DataService, products: Row[], company = 'AE01'): Promise<{ released: number; skipped: number }> {
+  if (data.remote) {
+    const r = await data.remote.post<{ released: number; skipped: number }>('/products/release', { ids: products.map((p) => p._id), company });
+    data.invalidate(MODULE, RELEASED);
+    return r;
+  }
   const existing = new Set(data.rows(MODULE, RELEASED).filter((r) => r['company'] === company).map((r) => String(r['name'])));
   let released = 0;
   for (const p of products) {

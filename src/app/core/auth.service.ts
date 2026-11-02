@@ -1,13 +1,18 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { ApiError, ApiService } from './api.service';
+import { DataService } from './data.service';
 import { AppUser, SessionService } from './session.service';
 
 /**
  * Sign-in for the front end.
  *
- * IMPORTANT: this is a client-side stand-in so the app can be demonstrated without a
- * server. Anything shipped to the browser can be read, so these built-in accounts are
- * not a security boundary. In production, replace `verify()` with a call to your
- * identity provider and keep roles and permissions on the server.
+ * With the API configured (environment.apiUrl), sign-in, lockout and roles are handled
+ * by the server and the browser keeps only a signed token.
+ *
+ * In demo mode (no API) the accounts below stand in so the app can be shown without a
+ * server. Anything shipped to the browser can be read, so demo accounts are not a
+ * security boundary.
  *
  * Passwords are stored only as salted SHA-256 hashes, never in plain text.
  */
@@ -28,19 +33,30 @@ const MAX_ATTEMPTS = 5;
 const LOCK_SECONDS = 30;
 const SESSION_KEY = 'infinity.session';
 
-export type SignInResult = { ok: true } | { ok: false; reason: 'invalid' | 'locked'; retryIn?: number; attemptsLeft?: number };
+export type SignInResult = { ok: true } | { ok: false; reason: 'invalid' | 'locked' | 'error'; retryIn?: number; attemptsLeft?: number; message?: string };
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private session = inject(SessionService);
+  private api = inject(ApiService);
+  private data = inject(DataService);
+  private router = inject(Router);
   private failures = 0;
   private lockedUntil = 0;
   /** Seconds left on a lockout, for the sign-in page to show. */
   readonly lockSeconds = signal(0);
 
-  constructor() { this.restore(); }
+  constructor() {
+    this.api.onUnauthorized = () => {
+      if (!this.session.signedIn()) return;
+      this.signOut();
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url.split('?')[0] } });
+    };
+    this.restore();
+  }
 
   async signIn(username: string, password: string, remember: boolean): Promise<SignInResult> {
+    if (this.api.enabled) return this.signInRemote(username, password, remember);
     const now = Date.now();
     if (now < this.lockedUntil) return { ok: false, reason: 'locked', retryIn: Math.ceil((this.lockedUntil - now) / 1000) };
     const account = ACCOUNTS.find((a) => a.user.username === username.trim().toLowerCase());
@@ -62,7 +78,42 @@ export class AuthService {
     return { ok: true };
   }
 
+  private async signInRemote(username: string, password: string, remember: boolean): Promise<SignInResult> {
+    try {
+      const r = await this.api.post<{ token: string; user: AppUser }>('/auth/login', { username, password, remember });
+      this.api.setToken(r.token, remember);
+      this.data.clear();
+      this.session.current.set(r.user);
+      this.persistUser(r.user, remember);
+      return { ok: true };
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 423) {
+        const retryIn = Number(err.body['retryIn'] ?? 30);
+        this.lockedUntil = Date.now() + retryIn * 1000;
+        this.tickLock();
+        return { ok: false, reason: 'locked', retryIn };
+      }
+      if (err.status === 401) return { ok: false, reason: 'invalid', attemptsLeft: Number(err.body['attemptsLeft'] ?? 0) || undefined };
+      return { ok: false, reason: 'error', message: err.message };
+    }
+  }
+
+  /** Keeps the user's name and role so a reload shows the app at once while the token is re-checked. */
+  private persistUser(user: AppUser, remember: boolean) {
+    try {
+      const v = JSON.stringify({ id: user.id, user, at: Date.now() });
+      (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, v);
+      (remember ? sessionStorage : localStorage).removeItem(SESSION_KEY);
+    } catch { /* storage unavailable */ }
+  }
+
   signOut() {
+    if (this.api.enabled) {
+      if (this.api.hasToken) this.api.post('/auth/logout').catch(() => undefined);
+      this.api.clearToken();
+      this.data.clear();
+    }
     this.session.current.set(null);
     try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch { /* storage unavailable */ }
   }
@@ -77,12 +128,29 @@ export class AuthService {
   }
 
   private restore() {
+    if (this.api.enabled) { this.restoreRemote(); return; }
     try {
       const raw = sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY);
       const id = raw ? (JSON.parse(raw) as { id: string }).id : null;
       const account = ACCOUNTS.find((a) => a.user.id === id);
       if (account) this.session.current.set(account.user);
     } catch { /* ignore */ }
+  }
+
+  private restoreRemote() {
+    if (!this.api.hasToken) return;
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY);
+      const user = raw ? (JSON.parse(raw) as { user?: AppUser }).user : undefined;
+      if (user?.roleKey) this.session.current.set(user);
+    } catch { /* ignore */ }
+    // Confirm the token is still valid and pick up any change to the user's role.
+    this.api.get<{ user: AppUser }>('/auth/me').then((r) => this.session.current.set(r.user)).catch(() => undefined);
+  }
+
+  /** Changes the signed-in user's password (API mode). Other sessions end. */
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.api.post('/auth/password', { currentPassword, newPassword });
   }
 
   private tickLock() {

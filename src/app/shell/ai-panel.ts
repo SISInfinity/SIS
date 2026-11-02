@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { ApiService } from '../core/api.service';
 import { InsightAnswer, InsightLink, InsightsService } from '../core/insights.service';
 import { MODULE_MAP } from '../core/registry';
 import { UiStateService } from '../core/ui-state.service';
 import { IconComponent } from '../shared/icon';
 
-interface Msg { id: number; role: 'user' | 'ai'; text: string; answer?: InsightAnswer; }
+interface Msg { id: number; role: 'user' | 'ai'; text: string; answer?: InsightAnswer; pending?: boolean; failed?: boolean; }
 
 @Component({
   selector: 'inf-ai-panel',
@@ -32,8 +33,10 @@ interface Msg { id: number; role: 'user' | 'ai'; text: string; answer?: InsightA
           @for (m of messages(); track m.id) {
             @if (m.role === 'user') {
               <div class="msg msg-user">{{ m.text }}</div>
+            } @else if (m.pending) {
+              <div class="msg msg-ai ai-thinking" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Looking at your data…</span></div>
             } @else {
-              <div class="msg msg-ai">
+              <div class="msg msg-ai" [class.ai-failed]="m.failed">
                 <p>{{ m.answer!.text }}</p>
                 @if (m.answer!.metrics?.length) {
                   <div class="ai-metrics">
@@ -60,7 +63,7 @@ interface Msg { id: number; role: 'user' | 'ai'; text: string; answer?: InsightA
         </div>
         <form class="ai-input" (submit)="$event.preventDefault(); ask(draft())">
           <input #box type="text" [value]="draft()" (input)="draft.set($any($event.target).value)" placeholder="Ask about receivables, stock, cash…" aria-label="Ask Infinity AI" />
-          <button type="submit" class="icon-btn ai-send" [disabled]="!draft().trim()" aria-label="Send"><inf-icon name="send" [size]="16" /></button>
+          <button type="submit" class="icon-btn ai-send" [disabled]="!draft().trim() || busy()" aria-label="Send"><inf-icon name="send" [size]="16" /></button>
         </form>
       </aside>
     }`,
@@ -69,6 +72,8 @@ interface Msg { id: number; role: 'user' | 'ai'; text: string; answer?: InsightA
 export class AiPanelComponent {
   protected ui = inject(UiStateService);
   private insights = inject(InsightsService);
+  private api = inject(ApiService);
+  protected busy = signal(false);
   private router = inject(Router);
   private thread = viewChild<ElementRef<HTMLElement>>('thread');
   private box = viewChild<ElementRef<HTMLInputElement>>('box');
@@ -87,12 +92,33 @@ export class AiPanelComponent {
 
   ask(q: string) {
     const text = q.trim();
-    if (!text) return;
-    const answer = this.insights.ask(text, this.moduleId());
-    this.messages.update((l) => [...l, { id: ++this.seq, role: 'user', text }, { id: ++this.seq, role: 'ai', text: answer.text, answer }]);
+    if (!text || this.busy()) return;
     this.draft.set('');
-    setTimeout(() => { const el = this.thread()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; });
+    if (!this.api.enabled) {
+      // Demo mode: answers are computed in the browser.
+      const answer = this.insights.ask(text, this.moduleId());
+      this.messages.update((l) => [...l, { id: ++this.seq, role: 'user', text }, { id: ++this.seq, role: 'ai', text: answer.text, answer }]);
+      this.scroll();
+      return;
+    }
+    // Connected: the server answers from the database through OpenAI.
+    const history = this.messages().filter((m) => !m.pending && !m.failed).slice(-6)
+      .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.role === 'user' ? m.text : m.answer?.text ?? m.text }));
+    const pendingId = ++this.seq + 1;
+    this.messages.update((l) => [...l, { id: this.seq, role: 'user', text }, { id: ++this.seq, role: 'ai', text: '', pending: true }]);
+    this.busy.set(true);
+    this.scroll();
+    this.api.post<InsightAnswer>('/ai/ask', { question: text, moduleId: this.moduleId(), history })
+      .then((answer) => this.replace(pendingId, { text: answer.text, answer }))
+      .catch((e: Error) => this.replace(pendingId, { text: e.message, answer: { text: e.message }, failed: true }))
+      .finally(() => { this.busy.set(false); this.scroll(); });
   }
+
+  private replace(id: number, m: Partial<Msg>) {
+    this.messages.update((l) => l.map((x) => (x.id === id ? { ...x, ...m, pending: false } : x)));
+  }
+
+  private scroll() { setTimeout(() => { const el = this.thread()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }); }
 
   follow(l: InsightLink) {
     this.router.navigate(l.route, { queryParams: l.query });

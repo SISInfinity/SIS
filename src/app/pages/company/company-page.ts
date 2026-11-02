@@ -3,8 +3,9 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import {
   COMPANY_TYPES, CONTACT_TYPES, COUNTRY_DEFAULTS, COUNTRY_OPTIONS, CURRENCY_OPTIONS, CompanyDetail, CompanyService, LANGUAGE_OPTIONS,
-  PURPOSE_OPTIONS, SEQUENCE_DOCUMENTS, TIMEZONE_OPTIONS, VAT_TYPES, standardSequences,
+  PURPOSE_OPTIONS, SEQUENCE_DOCUMENTS, TIMEZONE_OPTIONS, VAT_TYPES, companyErrors, standardSequences, trnRule,
 } from '../../core/company.service';
+import { ApiError } from '../../core/api.service';
 import { DataService } from '../../core/data.service';
 import { PermissionsService } from '../../core/permissions.service';
 import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
@@ -148,56 +149,17 @@ export class CompanyPage {
   }
 
   /** TRN format by country. */
-  private trnRule(country: string): { test: (v: string) => boolean; message: string; max: number } {
-    if (country === 'Oman') return { test: (v) => /^OM\d{10}$/.test(v), message: 'Oman VAT numbers are OM followed by 10 digits.', max: 12 };
-    if (['United Arab Emirates', 'Saudi Arabia', 'Bahrain'].includes(country)) return { test: (v) => /^\d{15}$/.test(v), message: 'Tax registration numbers have 15 digits.', max: 15 };
-    return { test: (v) => v.length >= 6, message: 'Enter the tax number issued by the tax authority.', max: 20 };
-  }
+  private trnRule(country: string) { return trnRule(country); }
+  /** Field problems reported by the server on the last save (e.g. a company code already in use). */
+  protected serverErrors = signal<Record<string, string>>({});
   protected trnMax = computed(() => { this.tick(); return this.trnRule(this.draft()?.country ?? '').max; });
 
   protected errors = computed(() => {
     this.tick();
     const d = this.draft();
-    const e: Record<string, string> = {};
-    if (!d) return e;
-    // Required
-    if (!d.id) e['id'] = 'Company code is required.';
-    else if (!/^[A-Z0-9]{1,5}$/.test(d.id)) e['id'] = 'Use up to 5 capital letters or digits, for example AE03.';
-    else if (this.isNew() && this.rows().some((r) => r['id'] === d.id)) e['id'] = `Company ${d.id} already exists.`;
-    if (!d.name.trim()) e['name'] = 'Name is required.';
-    if (!d.companyType) e['companyType'] = 'Choose the company type.';
-    if (!d.country) e['country'] = 'Country is required.';
-    // Conditional: registration numbers for an Active company
-    if (d.status === 'Active') {
-      if (!d.tradeLicense.trim()) e['tradeLicense'] = 'Add the trade license number before setting the company to Active.';
-      if (!d.licenseExpiry) e['licenseExpiry'] = 'Add the license expiry date before setting the company to Active.';
-      else if (new Date(d.licenseExpiry + 'T00:00:00') < TODAY) e['licenseExpiry'] = `The license expired on ${fmtDate(d.licenseExpiry)}. Renew it before setting the company to Active.`;
-    }
-    // Conditional: TRN when VAT registered
-    if (d.vatGroup !== 'Not registered') {
-      const r = this.trnRule(d.country);
-      const v = d.trn.replace(/\s/g, '');
-      if (!v) e['trn'] = 'Tax registration number is required when the company is registered for VAT.';
-      else if (!r.test(v)) e['trn'] = r.message;
-    }
-    // Optional sections: only check what has been entered
-    d.addresses.forEach((a, i) => { if (!a.street.trim()) e[`addr${i}`] = 'Enter the street address or remove this row.'; });
-    d.contacts.forEach((c, i) => {
-      if (!c.value.trim()) e[`contact${i}`] = 'Enter the contact detail or remove this row.';
-      else if (c.type === 'Email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.value)) e[`contact${i}`] = 'This email address isn’t valid.';
-    });
-    d.bankAccounts.forEach((b, i) => {
-      if (!b.bank.trim()) e[`bank${i}`] = 'Enter the bank name or remove this row.';
-      else if (!b.iban.trim() && !b.accountNumber.trim()) e[`bank${i}`] = 'Enter an account number or IBAN.';
-      else if (b.iban && b.iban.replace(/\s/g, '').length < 15) e[`bank${i}`] = 'This IBAN looks too short.';
-      else if (b.swift && ![8, 11].includes(b.swift.length)) e[`bank${i}`] = 'SWIFT codes have 8 or 11 characters.';
-    });
-    const seen = new Set<string>();
-    d.numberSequences.forEach((s, i) => {
-      if (!s.format.includes('#')) e[`seq${i}`] = 'Include # for the running number, for example SO-AE03-######.';
-      else if (seen.has(s.document)) e[`seq${i}`] = `${s.document} already has a sequence.`;
-      seen.add(s.document);
-    });
+    if (!d) return {} as Record<string, string>;
+    const e = { ...this.serverErrors(), ...companyErrors(d, TODAY) };
+    if (!e['id'] && this.isNew() && this.rows().some((r) => r['id'] === d.id)) e['id'] = `Company ${d.id} already exists.`;
     return e;
   });
   protected err = (k: string) => (this.submitted() ? this.errors()[k] ?? '' : '');
@@ -229,7 +191,8 @@ export class CompanyPage {
   protected progress = computed(() => { const c = this.checklist(); return { done: c.filter((x) => x.done).length, total: c.length }; });
 
   constructor() {
-    this.data.load(MOD, PAGE).then((r) => { this.rows.set(r); this.loading.set(false); });
+    this.data.load(MOD, PAGE).then((r) => { this.rows.set(r); this.loading.set(false); }, (e) => { this.loading.set(false); this.toast.show(e.message, 'danger'); });
+    this.companies.preloadLogos().catch(() => undefined);
     effect(() => {
       const id = this.selectedId();
       const rows = this.rows();
@@ -238,8 +201,9 @@ export class CompanyPage {
     });
   }
 
-  private select(id: string, row?: Row) {
-    const d = this.companies.get(id, row);
+  private async select(id: string, row?: Row) {
+    const d = await this.companies.load(id, row).catch((e) => { this.toast.show(e.message, 'danger'); return undefined; });
+    if (this.selectedId() !== id) return; // another company was chosen meanwhile
     this.draft.set(d ?? null);
     this.original.set(d ? JSON.stringify(d) : '');
     this.editing.set(false); this.isNew.set(false); this.submitted.set(false); this.pending.set(null);
@@ -303,13 +267,19 @@ export class CompanyPage {
     if (!d.branding.documentName.trim()) d.branding.documentName = d.name;
     this.saving.set(true);
     const wasNew = this.isNew();
-    this.companies.save(d).then(() => this.data.load(MOD, PAGE)).then((rows) => {
+    this.companies.save(d, wasNew).then((saved) => this.data.load(MOD, PAGE).then((rows) => ({ rows, saved }))).then(({ rows, saved }) => {
       this.rows.set(rows); this.saving.set(false);
-      this.original.set(JSON.stringify(d)); this.editing.set(false); this.isNew.set(false); this.submitted.set(false);
+      this.draft.set(saved);
+      this.original.set(JSON.stringify(saved)); this.editing.set(false); this.isNew.set(false); this.submitted.set(false);
       this.toast.show(wasNew ? `Created company ${d.id}. Add the remaining details whenever you're ready.` : `Saved company ${d.id}.`);
       const p = this.pending(); this.pending.set(null);
       if (p) this.router.navigate(['/m', MOD, PAGE, p]);
       else if (wasNew) this.router.navigate(['/m', MOD, PAGE, d.id]);
+    }, (e: ApiError) => {
+      this.saving.set(false);
+      this.serverErrors.set(e.fields ?? {});
+      this.submitted.set(true);
+      this.toast.show(e.message, 'danger');
     });
   }
 
@@ -321,7 +291,8 @@ export class CompanyPage {
       return;
     }
     const snapshot = structuredClone(d);
-    this.companies.remove(d.id).then(() => this.data.load(MOD, PAGE)).then((rows) => {
+    this.companies.remove(d.id).then(() => this.data.load(MOD, PAGE)).catch((e) => { this.toast.show(e.message, 'danger'); return null; }).then((rows) => {
+      if (!rows) return;
       this.rows.set(rows);
       this.toast.show(`Deleted company ${d.id}.`, 'success', {
         label: 'Undo',
@@ -453,7 +424,7 @@ export class CompanyPage {
     reader.readAsDataURL(file);
   }
 
-  changed() { this.tick.update((t) => t + 1); this.draft.set({ ...this.draft()! }); }
+  changed() { if (Object.keys(this.serverErrors()).length) this.serverErrors.set({}); this.tick.update((t) => t + 1); this.draft.set({ ...this.draft()! }); }
 
   onKey(e: KeyboardEvent) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && this.editing()) { e.preventDefault(); this.save(); }

@@ -35,8 +35,9 @@ import { WorkbenchComponent } from './shell/workbench';
       </main>
       <inf-workbench />
       @if (ui.workbenchOpen() && ui.workbenchOverlay()) { <div class="drawer-scrim wb-scrim" (click)="ui.workbenchOpen.set(false)"></div> }
+      <!-- Inside the shell so menus opened from the top bar can sit above it. -->
+      <inf-ai-panel />
     </div>
-    <inf-ai-panel />
     <inf-command-palette />
     }
     <inf-toasts />

@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { Destination } from './models';
 import { MODULES, MODULE_MAP } from './registry';
 import { readPref, writePref } from './storage';
+import { ApiService } from './api.service';
 import { SessionService } from './session.service';
 
 /** Build a destination descriptor from route segments. */
@@ -35,10 +36,16 @@ const DEFAULT_WORKSPACES = ['general-ledger', 'cash-and-bank', 'sales-and-distri
  * Everything here belongs to the signed-in user and is stored under their user id,
  * so a favorite marked anywhere (menu, page header, command palette) is the same
  * favorite everywhere for that user, and another user keeps their own list.
+ * With the API configured the lists are also saved to the server, so they follow the user
+ * to other devices; the browser keeps a copy for a fast start.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkbenchService {
   private session = inject(SessionService);
+  private api = inject(ApiService);
+  /** Server copy is being read; changes made meanwhile aren't sent back. */
+  private syncing = false;
+  private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private key = (name: string) => `${this.session.scope()}.${name}`;
 
   readonly favorites = signal<Destination[]>([]);
@@ -60,15 +67,33 @@ export class WorkbenchService {
     this.load();
     // Load this user's lists whenever the signed-in user changes.
     effect(() => { this.session.scope(); untracked(() => this.load()); });
-    effect(() => { const v = this.favorites(); writePref(untracked(() => this.key('favorites')), v); });
-    effect(() => { const v = this.recent(); writePref(untracked(() => this.key('recent')), v); });
-    effect(() => { const v = this.pinnedWorkspaces(); writePref(untracked(() => this.key('workspaces')), v); });
+    effect(() => { const v = this.favorites(); untracked(() => this.persist('favorites', v)); });
+    effect(() => { const v = this.recent(); untracked(() => this.persist('recent', v)); });
+    effect(() => { const v = this.pinnedWorkspaces(); untracked(() => this.persist('workspaces', v)); });
   }
 
   private load() {
     this.favorites.set(readPref(this.key('favorites'), DEFAULT_FAVORITES()));
     this.recent.set(readPref(this.key('recent'), []));
     this.pinnedWorkspaces.set(readPref(this.key('workspaces'), DEFAULT_WORKSPACES));
+    if (this.api.enabled && this.session.signedIn()) {
+      const user = this.session.user().id;
+      this.syncing = true;
+      this.api.get<Record<string, unknown>>('/me/preferences').then((p) => {
+        if (this.session.user().id !== user) return;
+        if (Array.isArray(p['favorites'])) this.favorites.set(p['favorites'] as Destination[]);
+        if (Array.isArray(p['recent'])) this.recent.set(p['recent'] as Destination[]);
+        if (Array.isArray(p['workspaces'])) this.pinnedWorkspaces.set(p['workspaces'] as string[]);
+      }).catch(() => undefined).finally(() => { setTimeout(() => (this.syncing = false)); });
+    }
+  }
+
+  /** Saves a list in the browser and, when connected, on the server (batched to one request per list). */
+  private persist(name: string, value: unknown) {
+    writePref(this.key(name), value);
+    if (!this.api.enabled || !this.session.signedIn() || this.syncing) return;
+    clearTimeout(this.timers.get(name));
+    this.timers.set(name, setTimeout(() => this.api.put(`/me/preferences/${name}`, { value }).catch(() => undefined), 600));
   }
 
   isFavorite(key: string) { return this.favoriteKeys().has(key); }

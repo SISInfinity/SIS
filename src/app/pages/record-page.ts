@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import { ApiError } from '../core/api.service';
 import { BreadcrumbService, pageTrail } from '../core/breadcrumb.service';
 import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
@@ -114,7 +115,7 @@ export class RecordPage {
       const m = this.moduleId(); const p = this.pageId(); const id = this.recordId();
       if (!this.page()) { this.loading.set(false); this.missing.set(true); return; }
       this.loading.set(true); this.missing.set(false); this.submitted.set(false); this.confirmLeave.set(false); this.savedAt.set('');
-      const load = id === 'new' ? Promise.resolve(this.data.blank(m, p)) : this.data.loadRecord(m, p, id);
+      const load = (id === 'new' ? this.data.loadBlank(m, p) : this.data.loadRecord(m, p, id)).catch((e) => { this.toast.show(e.message, 'danger'); return undefined; });
       load.then((row) => {
         if (this.recordId() !== id) return;
         if (!row) { this.missing.set(true); this.loading.set(false); this.trail.set([{ label: 'Home', route: ['/'] }, { label: 'Record not found' }]); return; }
@@ -168,6 +169,7 @@ export class RecordPage {
     if (e['required']) return `${c.label} is required.`;
     if (e['min']) return `${c.label} can't be negative.`;
     if (e['max']) return `${c.label} can't exceed 100.`;
+    if (e['server']) return String(e['server']);
     return '';
   }
 
@@ -197,6 +199,11 @@ export class RecordPage {
       if (close) this.router.navigate(['/m', this.moduleId(), this.pageId()]);
       else if (wasNew) this.router.navigate(['/m', this.moduleId(), this.pageId(), saved._id], { replaceUrl: true });
       else this.record.set(saved);
+    }, (e: ApiError) => {
+      this.saving.set(false);
+      // Show the server's per-field messages on the fields themselves.
+      for (const [k, msg] of Object.entries(e.fields ?? {})) { const ctl = this.form.controls[k]; if (ctl) { ctl.setErrors({ server: msg }); ctl.markAsTouched(); } }
+      this.toast.show(e.message, 'danger', e.status === 409 ? { label: 'Reload', run: () => this.data.loadRecord(this.moduleId(), this.pageId(), this.recordId()).then((r) => r && this.bind(r)) } : undefined);
     });
   }
 
@@ -206,10 +213,10 @@ export class RecordPage {
     if (!r) return;
     this.data.remove(this.moduleId(), this.pageId(), [r._id]).then(() => {
       this.toast.show(`Deleted ${this.page()!.noun} ${r[this.idKey()]}.`, 'success', {
-        label: 'Undo', run: () => this.data.save(this.moduleId(), this.pageId(), r).then(() => this.router.navigate(['/m', this.moduleId(), this.pageId(), r._id])),
+        label: 'Undo', run: () => this.data.restore(this.moduleId(), this.pageId(), [r]).then(() => this.router.navigate(['/m', this.moduleId(), this.pageId(), r._id]), (e) => this.toast.show(e.message, 'danger')),
       });
       this.router.navigate(['/m', this.moduleId(), this.pageId()]);
-    });
+    }, (e: ApiError) => this.toast.show(e.message, 'danger'));
   }
 
   /** Commands from the action pane. */
@@ -227,7 +234,8 @@ export class RecordPage {
       case 'release': {
         const r = this.record();
         if (!r || this.isNew() || !this.canChange()) return;
-        const res = await releaseProducts(this.data, [{ ...r, ...this.form.getRawValue() } as Row]);
+        const res = await releaseProducts(this.data, [{ ...r, ...this.form.getRawValue() } as Row]).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
+        if (!res) return;
         this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',
           res.released ? { label: 'Open', run: () => this.router.navigate(['/m', this.moduleId(), 'released-products']) } : undefined);
         break;

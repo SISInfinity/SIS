@@ -1,16 +1,27 @@
 # SIS Infinity
 
-Enterprise resource planning front end built with Angular 21 (standalone components, signals, zoneless change detection), TypeScript, HTML and CSS. No UI library dependencies.
+Enterprise resource planning application: an Angular 21 front end (standalone components, signals, zoneless change detection, TypeScript, HTML and CSS, no UI library) and a Node.js API on PostgreSQL in [`server/`](server/README.md), with Infinity AI answered through the OpenAI API.
 
 ## Run
 
+The app and the API run separately. Node 20.19+ or 22.12+ and PostgreSQL 14+ are required.
+
 ```bash
+# 1. API and database (see server/README.md)
+cd server && npm install && cp .env.example .env   # set DATABASE_URL, JWT_SECRET, OPENAI_API_KEY
+npm run db:setup && npm run dev                    # http://localhost:3000/api
+
+# 2. App, in another terminal from the project root
 npm install
-npm start          # http://localhost:4200
-npm run build      # production build in dist/infinity/browser
+npm start          # http://localhost:4200, forwards /api to the API
+npm run build      # production build in dist/infinity/browser, calls /api on its own host
 ```
 
-Node 20.19+ or 22.12+ is required.
+Sign in as **admin / admin123** or **superadmin / Super@123** and change both passwords.
+
+**Demo mode** runs the app with no server: data is generated in the browser and resets on reload. Use `npm run start:demo` or `npm run build:demo`. The shareable preview is a demo build.
+
+Where the app finds the API is set in `src/environments/environment.ts` (`apiUrl`, default `/api`). To serve everything from one host, set `STATIC_DIR=../dist/infinity/browser` in the API's `.env`.
 
 ## Architecture
 
@@ -70,7 +81,7 @@ Major changes are pages under these System administration menus: **Company Struc
 - "Keep me signed in on this device" keeps the session after the browser closes; otherwise it ends with the tab.
 - Favorites, recent pages and selected workspaces are kept per user.
 
-> **Security note:** sign-in currently runs in the browser so the app can be demonstrated without a server. Passwords are stored only as salted SHA-256 hashes, but anything shipped to the browser can be read and changed, so this is not a security boundary. Before production, replace `AuthService.signIn` with your identity provider (OIDC/SAML) and enforce roles and permissions on the server, and change both default passwords.
+> **Security:** with the API, sign-in, lockout and roles are enforced on the server (bcrypt passwords, signed session tokens, role checks on every change); the browser's hiding of buttons is only a convenience. In demo mode sign-in runs in the browser and is not a security boundary. Change both default passwords before going live.
 
 ### Routes
 
@@ -82,9 +93,16 @@ Major changes are pages under these System administration menus: **Company Struc
 | `#/m/:module/:page` | Entity list, optional `?status=` pre-filter |
 | `#/m/:module/:page/:record` | Record form (`new` creates) |
 
-### Connecting a real backend
+### Connection to the API
 
-Replace the bodies of `DataService.load`, `loadRecord`, `save` and `remove` with HTTP calls. Every page already treats these as asynchronous and shows skeleton states while they resolve. The aggregates (`kpi`, `monthly`, `breakdown`) map naturally to server-side analytics endpoints.
+`core/api.service.ts` sends requests with the signed-in user's token; a 401 returns the user to sign-in. With `apiUrl` set:
+
+- `DataService` loads, saves, deletes and restores records through the API and caches each page, so dashboards, related grids and search read the cache and refresh when it fills.
+- `AuthService` signs in through `/auth/login`; `CompanyService` reads and saves companies (with logo and banner) through `/companies`; `WorkbenchService` saves favorites, recent pages and workspaces to `/me/preferences`, so they follow the user to other devices.
+- Infinity AI asks `/ai/ask`. In demo mode it answers from in-browser data instead.
+- Server validation messages appear on the matching fields, and a save that clashes with someone else's offers Reload.
+
+The sample data, page definitions, company rules and Super Admin rule live in plain TypeScript files under `src/app/core` that both the app and the API import.
 
 ### Adding an entity
 

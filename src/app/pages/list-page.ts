@@ -102,7 +102,7 @@ export class ListPage {
       if (this.moduleId() !== m || this.pageId() !== p) return;
       this.rows.set(rows);
       this.loading.set(false);
-    });
+    }, (e) => { this.loading.set(false); this.toast.show(e.message, 'danger'); });
   }
 
   reload() { this.fetch(this.moduleId(), this.pageId()); }
@@ -120,8 +120,9 @@ export class ListPage {
       case 'release': {
         if (!this.canChange() || !selected.length) return;
         this.busy.set(true);
-        const res = await releaseProducts(this.data, selected);
+        const res = await releaseProducts(this.data, selected).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
         this.busy.set(false);
+        if (!res) return;
         this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',
           res.released ? { label: 'Open', run: () => this.router.navigate(['/m', this.moduleId(), 'released-products']) } : undefined);
         break;
@@ -136,14 +137,15 @@ export class ListPage {
     const ids = this.selection();
     const removed = this.rows().filter((r) => ids.includes(r._id));
     this.busy.set(true);
-    this.data.remove(this.moduleId(), this.pageId(), ids).then((n) => {
+    this.data.remove(this.moduleId(), this.pageId(), ids).catch((e) => { this.busy.set(false); this.toast.show(e.message, 'danger'); return null; }).then((n) => {
+      if (n === null) return;
       this.busy.set(false);
       this.selection.set([]);
       this.rows.update((l) => l.filter((r) => !ids.includes(r._id)));
       const noun = this.page()!.noun;
       this.toast.show(`Deleted ${n} ${noun}${n === 1 ? '' : 's'}.`, 'success', {
         label: 'Undo',
-        run: () => Promise.all(removed.map((r) => this.data.save(this.moduleId(), this.pageId(), r))).then(() => this.reload()),
+        run: () => this.data.restore(this.moduleId(), this.pageId(), removed).then(() => this.reload(), (e) => this.toast.show(e.message, 'danger')),
       });
     });
   }
