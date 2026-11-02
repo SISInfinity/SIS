@@ -668,7 +668,7 @@ export const MODULES: ModuleDef[] = [
     pages: [
       /* ---------------- Products ---------------- */
       {
-        id: 'products', name: 'Products', noun: 'product', group: 'Products', icon: 'boxes', count: 18, titleKey: 'name',
+        id: 'products', name: 'Global Products', noun: 'product', group: 'Products', icon: 'boxes', count: 18, titleKey: 'name',
         advancedGrid: true,
         actionPane: PRODUCT_PANE,
         headerFields: ['id', 'name', 'type', 'subtype', 'category', 'status'],
@@ -688,6 +688,8 @@ export const MODULES: ModuleDef[] = [
       },
       {
         id: 'matrix-products', name: 'Matrix Products', noun: 'matrix product', group: 'Products', icon: 'grid', count: 10, titleKey: 'name',
+        // Not in the Products menu; opened from a product's action pane (Variants > Matrix products).
+        inMenu: false,
         advancedGrid: true,
         columns: [
           id('PM-', 'Product master', { gen: { k: 'seq', prefix: 'PM-', start: 2001, pad: 5 } }),
@@ -1617,7 +1619,8 @@ export function menuItems(menu: string, pages: PageDef[]): MenuItem[] {
 export function menuGroups(m: ModuleDef): { name: string; pages: PageDef[] }[] {
   const order = m.menus ?? DEFAULT_MENUS;
   const extra = [...new Set(m.pages.map((p) => p.group))].filter((g) => !order.includes(g));
-  return [...order, ...extra].map((name) => ({ name, pages: m.pages.filter((p) => p.group === name || p.alsoIn?.includes(name)) })).filter((g) => g.pages.length);
+  const listed = m.pages.filter((p) => p.inMenu !== false);
+  return [...order, ...extra].map((name) => ({ name, pages: listed.filter((p) => p.group === name || p.alsoIn?.includes(name)) })).filter((g) => g.pages.length);
 }
 
 export function findPage(moduleId: string, pageId: string): PageDef | undefined {

@@ -110,7 +110,7 @@ Add a `PageDef` to the module in `registry.ts`. Navigation, search, the command 
 
 ### Advanced grid and related grids
 
-Pages with `advancedGrid: true` (Products, Matrix Products, Released Products) use the advanced grid:
+Pages with `advancedGrid: true` (Global Products, Matrix Products, Released Products) use the advanced grid:
 
 - **Column header menu** (click a header): sort, filter, group by the column, move it left or right, or hide it. Columns with few distinct values filter by ticking values (with counts); text, number and date columns filter by a condition (contains, is exactly, begins with, greater than, between, after, and so on).
 - **Filter chips** above the grid show every active filter and grouping; remove one or clear all.
@@ -122,7 +122,7 @@ A page can list `related` grids for its record page: rows from another page whos
 
 ### Action pane and record header
 
-A page can declare `actionPane` (tabs of grouped commands) and `headerFields` (fields summarised at the top of the record). Products uses both:
+A page can declare `actionPane` (tabs of grouped commands) and `headerFields` (fields summarised at the top of the record). Global Products uses both:
 
 - **Main commands** stay visible at the start of the pane: New, Edit and Delete on the list; Save, New, Delete and Close on the record. Commands that change data are hidden from view-only users.
 - **Tabs** (Product, Product master, Engineer, Options) open a ribbon of grouped commands. Click the open tab to fold the ribbon away; the choice is remembered on the device. "Find a command" searches every tab.
@@ -150,7 +150,7 @@ Product management (a page can also name a sub-menu in `subgroup`, shown as a th
 
 | Menu | Pages |
 |---|---|
-| Products | Products, Matrix Products, Released Products, Products by category |
+| Products | Global Products, Released Products, Products by category |
 | Manufacturing | BOM mapping, Finish Goods, Raw materials, Operations, Product vs Operations |
 | Reports | Products report |
 | Categories | Category, Category hierarchies |
@@ -158,6 +158,8 @@ Product management (a page can also name a sub-menu in `subgroup`, shown as a th
 | Setup > Dimension | Product dimension, Storage dimension, Tracking dimension |
 | Setup > Matrix type | Colors, Sizes, Type |
 | Setup > Unit of measurement | Unit, Unit Mapping |
+
+Matrix Products is not in the menu (`inMenu: false`); it opens from a product's action pane under Variants > Matrix products, and from search.
 
 ## Keyboard
 

@@ -58,6 +58,8 @@ export interface PageDef {
   icon?: string;
   /** Other menus the same page also appears under. */
   alsoIn?: readonly string[];
+  /** Set to false to leave the page out of the module menu; it stays reachable from links, search and action panes. */
+  inMenu?: boolean;
   columns: ColumnDef[];
   count: number;
   /** Column that names a record in titles, search results and breadcrumbs. */

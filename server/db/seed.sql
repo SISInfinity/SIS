@@ -6,8 +6,8 @@
 BEGIN;
 
 -- Users
-INSERT INTO app_user (id, username, name, first_name, initials, role, role_label, password_hash) VALUES ('u-admin', 'admin', 'Admin', 'Admin', 'AD', 'admin', 'Administrator', '$2b$10$WONOe0fbLqzu31RGfdfhNOisa1bOILI2NHPPrxMwBL1YyXPMWEcjK');
-INSERT INTO app_user (id, username, name, first_name, initials, role, role_label, password_hash) VALUES ('u-superadmin', 'superadmin', 'Super Admin', 'Super Admin', 'SA', 'superadmin', 'Super Administrator', '$2b$10$Jj.GuuQMKwf9kseINh6uX.8jgsxVdkeT91MCfP9RuFX.fsjLn2kwa');
+INSERT INTO app_user (id, username, name, first_name, initials, role, role_label, password_hash) VALUES ('u-admin', 'admin', 'Admin', 'Admin', 'AD', 'admin', 'Administrator', '$2b$10$qGk5cAt04l56RlA48gu2dOCcwd9Qr9KSNbKGY4yzMhBWJBcwRTP8K');
+INSERT INTO app_user (id, username, name, first_name, initials, role, role_label, password_hash) VALUES ('u-superadmin', 'superadmin', 'Super Admin', 'Super Admin', 'SA', 'superadmin', 'Super Administrator', '$2b$10$JaMbKQkInmpXXuqBUtLXLOyZdLOTEED2PcI3At7tyPEhadeb46qnq');
 
 -- Modules and pages
 INSERT INTO module (id, name, sort_order) VALUES ('accounts-payable', 'Accounts payable', 1);
@@ -68,7 +68,7 @@ INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, i
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('procurement', 'requisitions', 'Purchase requisitions', 'Transactions', NULL, 'requisition', 'PRQ-', '6', false);
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('procurement', 'rfqs', 'Requests for quotation', 'Transactions', NULL, 'RFQ', 'RFQ-', '6', false);
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('procurement', 'agreements', 'Purchase agreements', 'Masters', NULL, 'agreement', 'AGR-', '6', false);
-INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('product-management', 'products', 'Products', 'Products', NULL, 'product', 'P-', '6', false);
+INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('product-management', 'products', 'Global Products', 'Products', NULL, 'product', 'P-', '6', false);
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('product-management', 'matrix-products', 'Matrix Products', 'Products', NULL, 'matrix product', 'PM-', '5', false);
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('product-management', 'released-products', 'Released Products', 'Products', NULL, 'released product', 'ITM-', '6', false);
 INSERT INTO page (module_id, id, name, menu, submenu, noun, id_prefix, id_pad, is_major) VALUES ('product-management', 'products-by-category', 'Products by category', 'Products', NULL, 'category assignment', 'PCA-', '6', false);
@@ -2943,7 +2943,7 @@ INSERT INTO record (module_id, page_id, record_id, data) VALUES
   ('procurement', 'agreements', 'AGR-001023', '{"id":"AGR-001023","vendor":"Bluewave Plastics","from":"2026-08-27","to":"2027-05-12","committed":101121.25,"utilized":36.1,"status":"Active"}'::jsonb),
   ('procurement', 'agreements', 'AGR-001024', '{"id":"AGR-001024","vendor":"Gulfline Logistics","from":"2025-12-25","to":"2027-01-13","committed":102591.69,"utilized":17.2,"status":"Active"}'::jsonb),
   ('procurement', 'agreements', 'AGR-001025', '{"id":"AGR-001025","vendor":"Zenith Paper Mills","from":"2026-01-24","to":"2027-06-21","committed":68654.34,"utilized":5,"status":"Active"}'::jsonb);
--- Product management > Products (18)
+-- Product management > Global Products (18)
 INSERT INTO record (module_id, page_id, record_id, data) VALUES
   ('product-management', 'products', 'P-010010', '{"id":"P-010010","name":"Steel rebar 12mm","type":"Item","subtype":"Product","category":"Mechanical spares","storageDim":"Site-Warehouse","trackingDim":"None","status":"Active"}'::jsonb),
   ('product-management', 'products', 'P-010011', '{"id":"P-010011","name":"Copper cable 4mm²","type":"Item","subtype":"Product","category":"Safety & PPE","storageDim":"Site-Warehouse","trackingDim":"Serial","status":"Active"}'::jsonb),
