@@ -12,6 +12,7 @@ import { accountRoutes } from './routes/account';
 import { aiRoutes } from './routes/ai';
 import { companyRoutes } from './routes/companies';
 import { productRoutes } from './routes/products';
+import { releasedProductRoutes } from './routes/released-products';
 import { recordRoutes } from './routes/records';
 
 /** The API as an Express app, so tests can run it without opening a port. */
@@ -39,6 +40,7 @@ export function createApp(db: Db) {
   signedIn.use(recordRoutes(db));
   signedIn.use(companyRoutes(db));
   signedIn.use(productRoutes(db));
+  signedIn.use(releasedProductRoutes(db));
   signedIn.use(aiRoutes(db));
   app.use('/api', signedIn);
 

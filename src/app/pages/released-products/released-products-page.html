@@ -1,0 +1,473 @@
+<div class="page page-company page-released">
+  <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New released product' : (draft()?.productName || 'Released Products')" [favorite]="dest()">
+    <ng-container titleExtra>
+      @if (draft(); as d) {
+        @if (!isNew()) { <span class="record-code">{{ d.productCode }}</span> <inf-status [value]="d.lifecycleStatus" /> }
+        @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
+        @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+      }
+    </ng-container>
+  </inf-page-header>
+
+  <!-- Company and site context -->
+  <div class="rp-context card">
+    <label class="rp-ctx"><span>Company</span>
+      <select (change)="setCompany($any($event.target).value)" aria-label="Company">
+        @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
+      </select>
+    </label>
+    <label class="rp-ctx"><span>Site</span>
+      <select (change)="setSite($any($event.target).value)" aria-label="Site" [disabled]="!sites().length">
+        @for (s of sites(); track s.id) { <option [value]="s.id" [selected]="'' + s.id === site()">{{ s.code }} · {{ s.name }}</option> }
+        @empty { <option>No sites</option> }
+      </select>
+    </label>
+    <div class="rp-levels" aria-label="Data levels">
+      <span class="muted">Data level:</span>
+      @for (l of levels; track l[0]) { <span class="rp-level"><span class="lvl lvl-{{ l[1].toLowerCase() }}">{{ l[0] }}</span>{{ l[1] }}<span class="muted"> · {{ l[2] }}</span></span> }
+    </div>
+  </div>
+
+  <!-- Action bar -->
+  <div class="action-bar" role="toolbar" aria-label="Product actions">
+    <div class="ab-group">
+      @if (canChange()) {
+        <button type="button" class="ab-btn" (click)="create()" [disabled]="editing()"><inf-icon name="plus" [size]="16" /><span>New</span></button>
+        @if (!editing()) {
+          <button type="button" class="ab-btn" (click)="edit()" [disabled]="!draft() || draft()?.lifecycleStatus === 'Archived'" title="Edit (F2)"><inf-icon name="edit" [size]="16" /><span>Edit</span></button>
+        } @else {
+          <button type="button" class="ab-btn ab-primary" (click)="save()" [disabled]="saving()" title="Save (Ctrl+S)"><inf-icon name="save" [size]="16" /><span>{{ saving() ? 'Saving…' : (isNew() ? 'Create' : 'Save') }}</span></button>
+          <button type="button" class="ab-btn" (click)="discard()"><inf-icon name="x" [size]="16" /><span>Discard</span></button>
+        }
+        @if (draft()?.lifecycleStatus === 'Draft' && !isNew() && !draft()?.firstTransactionAt) {
+          <button type="button" class="ab-btn ab-danger" (click)="remove()" [disabled]="editing()"><inf-icon name="trash" [size]="16" /><span>Delete</span></button>
+        }
+      } @else {
+        <span class="ab-locked"><inf-icon name="lock" [size]="15" />View only</span>
+      }
+    </div>
+    @if (canChange() && !editing() && transitions().length) {
+      <div class="ab-sep" aria-hidden="true"></div>
+      <div class="ab-group" role="group" aria-label="Workflow">
+        @for (t of transitions(); track t.action) {
+          <button type="button" class="ab-btn" [class.ab-primary]="t.primary" [class.ab-danger]="t.danger" (click)="openTransition(t.action)"
+            [attr.title]="t.action === 'submit' && complete().pct < 100 ? 'Complete all mandatory fields first' : null">
+            <inf-icon [name]="t.icon" [size]="16" /><span>{{ t.label }}</span>
+          </button>
+        }
+      </div>
+    }
+    @if (canChange() && !editing() && draft() && !isNew() && releaseTargets().length) {
+      <div class="ab-sep" aria-hidden="true"></div>
+      <div class="ab-group"><button type="button" class="ab-btn" (click)="releaseTo.set(releaseTargets()[0].code); releaseOpen.set(true)"><inf-icon name="send" [size]="16" /><span>Release to company</span></button></div>
+    }
+    <div class="ab-sep" aria-hidden="true"></div>
+    <div class="ab-group">
+      <button type="button" class="ab-btn" (click)="toggleAll()" [attr.aria-pressed]="allOpen()">
+        <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" /><span>{{ allOpen() ? 'Collapse all' : 'Expand all' }}</span>
+      </button>
+    </div>
+    <span class="ab-hint muted">@if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
+  </div>
+
+  @if (pending()) {
+    <div class="banner tone-warning" role="alert">
+      <inf-icon name="alert" [size]="16" />
+      <span>{{ draft()?.productCode || 'This product' }} has unsaved changes. Save them before opening another product?</span>
+      <button type="button" class="btn btn-ghost btn-sm" (click)="discard()">Discard changes</button>
+      <button type="button" class="btn btn-primary btn-sm" (click)="save()">Save and continue</button>
+    </div>
+  }
+
+  <div class="co-layout rp-layout">
+    <!-- List -->
+    <aside class="co-list card rp-list" aria-label="Released products">
+      <label class="field-search co-filter">
+        <inf-icon name="filter" [size]="14" />
+        <input type="search" [value]="filter()" (input)="filter.set($any($event.target).value)" placeholder="Filter by number, name or category" aria-label="Filter products" />
+      </label>
+      <select class="rp-status-filter" (change)="statusFilter.set($any($event.target).value)" aria-label="Lifecycle status">
+        @for (s of statusFilters; track s) { <option [value]="s" [selected]="s === statusFilter()">{{ s === 'All' ? 'All statuses' : s }}</option> }
+      </select>
+      <div class="co-items" role="listbox" aria-label="Product list" (keydown)="listKey($event)">
+        @if (loading()) {
+          @for (i of [0, 1, 2, 3, 4, 5, 6]; track i) { <div class="co-item" aria-hidden="true"><span class="sk" style="width: 75%"></span></div> }
+        } @else {
+          @if (isNew()) {
+            <div class="co-item on co-new rp-item"><span class="co-code">New</span><span class="co-text"><span class="co-name">{{ draft()?.productName || 'Unnamed product' }}</span><span class="co-meta">{{ nextNumber() || 'Number assigned on save' }}</span></span></div>
+          }
+          @for (r of filtered(); track r.code) {
+            <button type="button" class="co-item rp-item" role="option" [id]="'rp-' + r.code" [class.on]="r.code === selectedCode() && !isNew()"
+              [attr.aria-selected]="r.code === selectedCode() && !isNew()" [attr.tabindex]="r.code === selectedCode() ? 0 : -1" (click)="choose(r.code)">
+              <span class="co-text">
+                <span class="co-name">{{ r.name }}</span>
+                <span class="co-meta"><span class="mono">{{ r.code }}</span> · {{ categoryName(r.itemCategory) }}</span>
+                <span class="rp-mini" [attr.title]="r.completeness + '% complete'"><span [style.width.%]="r.completeness" [class.full]="r.completeness >= 100"></span></span>
+              </span>
+              <inf-status [value]="r.status" />
+            </button>
+          } @empty {
+            <p class="wb-empty">@if (rows().length) {No products match.} @else {Nothing released to {{ company() }} yet.}</p>
+          }
+        }
+      </div>
+      <div class="co-count muted">{{ filtered().length }} of {{ rows().length }} released to {{ company() }}</div>
+    </aside>
+
+    <!-- Details -->
+    <section class="co-detail rp-detail" [class.is-editing]="editing()" aria-label="Product details">
+      @if (draft(); as d) {
+        <!-- Summary -->
+        <div class="rp-summary card">
+          <div class="rp-photo" [class.drop]="dropOver() === 'image'" (dragover)="dragOver('image', $event)" (dragleave)="dropOver.set(null)" (drop)="dropImage($event)">
+            @if (shownImage()) { <img [src]="shownImage()" [alt]="d.productName" /> }
+            @else { <inf-icon name="image" [size]="26" /><span>{{ editing() ? 'Drop an image' : 'No image' }}</span> }
+          </div>
+          <div class="rp-sum-main">
+            <div class="rp-sum-title">
+              <span class="mono rp-code">{{ isNew() ? (nextNumber() || 'Number on save') : d.productCode }}</span>
+              <strong>{{ d.productName || 'Unnamed product' }}</strong>
+            </div>
+            <div class="rp-tags">
+              @if (d.itemCategoryCode) { <span class="chip">{{ d.itemCategoryCode }} · {{ categoryName(d.itemCategoryCode) }}</span> }
+              <span class="chip">{{ d.productType }}{{ d.productSubtype === 'Product master' ? ' · Product master' : '' }}</span>
+              <span class="chip">Version {{ d.versionNo }}</span>
+              @if (d.firstTransactionAt) { <span class="chip chip-lock" title="Product number, base UoM, tracking and valuation are locked"><inf-icon name="lock" [size]="11" />Has stock transactions</span> }
+            </div>
+            <div class="rp-released"><span class="muted">Released to</span>
+              @for (c of d.releasedTo; track c) { <span class="chip co-chip" [class.on]="c === d.company" [attr.title]="companyName(c)">{{ c }}</span> }
+            </div>
+            <p class="rp-allowed"><inf-icon name="info" [size]="13" /><span><b>{{ d.lifecycleStatus }}:</b> {{ allowedTx() }}</span></p>
+          </div>
+          <div class="rp-complete" [class.full]="complete().pct >= 100">
+            <div class="rp-complete-head"><span>Data completeness</span><b>{{ complete().pct }}%</b></div>
+            <span class="pbar" role="progressbar" [attr.aria-valuenow]="complete().pct" aria-valuemin="0" aria-valuemax="100" aria-label="Data completeness"><span [style.width.%]="complete().pct"></span></span>
+            <span class="muted">{{ complete().filled }} of {{ complete().total }} mandatory fields</span>
+            @if (complete().missing.length) {
+              <div class="rp-missing">
+                @for (m of complete().missing.slice(0, 5); track m.key + (m.site || '')) {
+                  <button type="button" class="chip chip-missing" (click)="goToMissingItem(m)">{{ m.label }}@if (m.site && m.site !== site()) { ({{ lookupName(m.site) }})}</button>
+                }
+                @if (complete().missing.length > 5) { <span class="muted">+{{ complete().missing.length - 5 }} more</span> }
+              </div>
+            } @else { <span class="rp-ready"><inf-icon name="check" [size]="13" />{{ d.lifecycleStatus === 'Draft' ? 'Ready to submit' : 'All mandatory fields complete' }}</span> }
+          </div>
+        </div>
+
+        @if (d.scheduledStatus) {
+          <div class="banner tone-info" role="status">
+            <inf-icon name="clock" [size]="16" />
+            <span>Scheduled: changes to <b>{{ d.scheduledStatus }}</b> on {{ fmtDate(d.scheduledOn) }}. The scheduler applies it on that date.</span>
+            @if (canChange() && !editing()) { <button type="button" class="btn btn-ghost btn-sm" (click)="cancelSchedule()">Cancel the change</button> }
+          </div>
+        }
+        @if (editing() && !isNew() && d.lifecycleStatus !== 'Draft') {
+          <div class="banner tone-warning rp-reason" [class.invalid-block]="!!err('changeReason')">
+            <inf-icon name="edit" [size]="16" />
+            <label for="rp-reason">This product is {{ d.lifecycleStatus }}. Give a reason for your change (saved with the version history).</label>
+            <textarea id="rp-reason" rows="2" maxlength="500" [value]="d.changeReason" (input)="d.changeReason = $any($event.target).value; changed()" [attr.aria-invalid]="!!err('changeReason')" placeholder="For example: corrected net weight after re-weighing"></textarea>
+            @if (err('changeReason')) { <span class="field-error">{{ err('changeReason') }}</span> }
+          </div>
+        }
+        @if (submitted() && otherSiteErrors().length) {
+          <div class="banner tone-warning" role="alert">
+            <inf-icon name="alert" [size]="16" />
+            <span>Other sites need attention: @for (x of otherSiteErrors().slice(0, 3); track x.key) {<b>{{ lookupName(x.site) }}</b>: {{ x.msg }} }</span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="setSite(otherSiteErrors()[0].site)">Show {{ lookupName(otherSiteErrors()[0].site) }}</button>
+          </div>
+        }
+        @if (warnings().length) {
+          <div class="rp-warnings" role="status">
+            @for (w of warnings(); track w[0]) { <p><inf-icon name="alert" [size]="13" />{{ w[1] }}</p> }
+          </div>
+        }
+        @if (hiddenSections().length) {
+          <p class="rp-note muted"><inf-icon name="info" [size]="13" />Services are non-stock, so {{ hiddenSections().length }} sections don't apply: @for (s of hiddenSections(); track s.id; let last = $last) {{{ s.title }}{{ last ? '.' : ', ' }}}</p>
+        }
+
+        @for (s of visibleSections(); track s.id) {
+          <div class="ftab card" [class.open]="isOpen(s.id)" [class.has-error]="sectionErrors().has(s.id)" [id]="'rps-' + s.id">
+            <button type="button" class="ftab-head" (click)="toggle(s.id)" [attr.aria-expanded]="isOpen(s.id)" [attr.aria-controls]="'rpb-' + s.id">
+              <inf-icon class="ftab-chev" name="chevron-right" [size]="15" />
+              <h2><span class="rp-no">{{ s.no }}</span>{{ s.title }}</h2>
+              @if (missingBySection().get(s.id); as n) { <span class="rule-tag on" [attr.title]="n + ' mandatory field' + (n === 1 ? '' : 's') + ' to complete before submitting'">{{ n }} to complete</span> }
+              @if (sectionErrors().get(s.id); as n) { <span class="ftab-err"><inf-icon name="alert" [size]="13" />{{ n }} to fix</span> }
+              @else if (!isOpen(s.id)) { <span class="ftab-summary">@for (v of summary(s.id); track $index) {<span>{{ v }}</span>}</span> }
+            </button>
+
+            @if (isOpen(s.id)) {
+              <div class="ftab-body" [id]="'rpb-' + s.id">
+                <div class="fgroups">
+                  @for (g of layout().get(s.id) ?? []; track g.name) {
+                    <fieldset class="fgroup"><legend>{{ g.name }}</legend>
+                      @for (f of g.fields; track f.key) {
+                        <inf-pfield [attr.data-key]="f.key" [f]="f" [value]="v(f)" [editing]="editing()" [lockReason]="lock(f)" [required]="req(f)" [error]="err(f.key)" [warning]="warn(f.key)"
+                          [options]="opts(f)" [unit]="unitFor(f)" [siteLabel]="siteLabel(f)" [override]="d.volumeOverride" (valueChange)="set(f, $event)" (auto)="autoVolume()" />
+                      }
+                    </fieldset>
+                  }
+                  @if (s.id === 'general') {
+                    <fieldset class="fgroup rp-image-group"><legend>Image</legend>
+                      <div class="cfield field pfield wide" data-key="imageRef">
+                        <div class="pf-head"><span class="cf-label">Product Image</span><span class="lvl lvl-global" title="Global: the same for every company">G</span></div>
+                        <div class="rp-image" [class.drop]="dropOver() === 'image'" (dragover)="dragOver('image', $event)" (dragleave)="dropOver.set(null)" (drop)="dropImage($event)">
+                          @if (shownImage()) { <img [src]="shownImage()" [alt]="d.productName" /> } @else { <span class="img-empty"><inf-icon name="image" [size]="22" /><span>{{ editing() ? 'Drop a JPG or PNG here' : 'No image' }}</span></span> }
+                        </div>
+                        @if (editing()) {
+                          <div class="logo-actions">
+                            <label class="btn btn-secondary btn-sm"><inf-icon name="upload" [size]="14" /> {{ shownImage() ? 'Replace image' : 'Upload image' }}
+                              <input type="file" accept="image/png,image/jpeg" (change)="pickImage($any($event.target))" class="sr-only" /></label>
+                            @if (shownImage()) { <button type="button" class="btn btn-ghost btn-sm" (click)="removeImage()"><inf-icon name="trash" [size]="14" /> Remove</button> }
+                          </div>
+                          <span class="cf-hint">Stored in DMS; JPG/PNG ≤ 5 MB. {{ pendingImage() !== undefined ? 'Saved when you save the product.' : '' }}</span>
+                        }
+                      </div>
+                    </fieldset>
+                  }
+                </div>
+
+                @for (g of gridsFor(s.id); track g.key) {
+                  <div class="rp-grid" [attr.data-key]="g.key">
+                    <div class="rp-grid-head">
+                      <h3>{{ g.label }}</h3>
+                      <span class="lvl lvl-{{ g.level.toLowerCase() }}" [attr.title]="g.level + ' level'">{{ g.level[0] }}</span>
+                      <span class="cf-hint">{{ g.rule }}</span>
+                      @if (err(g.key)) { <span class="field-error">{{ err(g.key) }}</span> }
+                    </div>
+                    @switch (g.key) {
+                      @case ('attributes') {
+                        <p class="muted rp-grid-sub">Template: <b>{{ templateName() }}</b> (from the primary category)</p>
+                        <div class="sub-grid-wrap"><table class="sub-grid">
+                          <thead><tr><th>Attribute</th><th>Value</th></tr></thead>
+                          <tbody>
+                            @for (a of attributes(); track a.code) {
+                              <tr [class.invalid]="!!err('attributes.' + a.code)" [attr.data-key]="'attributes'">
+                                <td class="strong">{{ a.label }}@if (a.required) {<span class="req" aria-hidden="true">*</span>}@if (a.unit) {<span class="muted"> ({{ a.unit }})</span>}</td>
+                                <td>
+                                  @if (editing()) {
+                                    @if (a.type === 'select') {
+                                      <select (change)="setAttr(a.code, $any($event.target).value)" [attr.aria-label]="a.label">
+                                        <option value="" [selected]="!d.attributes[a.code]">Choose…</option>
+                                        @for (o of a.options ?? []; track o) { <option [value]="o" [selected]="o === d.attributes[a.code]">{{ o }}</option> }
+                                      </select>
+                                    } @else {
+                                      <input [type]="a.type === 'number' ? 'number' : 'text'" [value]="d.attributes[a.code]" (input)="setAttr(a.code, $any($event.target).value)" [attr.aria-label]="a.label" maxlength="200" />
+                                    }
+                                  } @else { {{ d.attributes[a.code] || '—' }}{{ d.attributes[a.code] && a.unit ? ' ' + a.unit : '' }} }
+                                </td>
+                              </tr>
+                              @if (err('attributes.' + a.code)) { <tr class="row-error"><td colspan="2">{{ err('attributes.' + a.code) }}</td></tr> }
+                            }
+                          </tbody>
+                        </table></div>
+                      }
+
+                      @case ('dimValues') {
+                        @for (dim of dims(); track dim) {
+                          <div class="rp-matrix" [class.invalid-block]="!!err('dimValues.' + dim)">
+                            <span class="rp-matrix-dim">{{ dim }}</span>
+                            <div class="chip-picker">
+                              @for (val of dimValues(dim); track val[0]) {
+                                <button type="button" class="chip-toggle" [class.on]="isAllowed(dim, val[0])" [attr.aria-pressed]="isAllowed(dim, val[0])" [disabled]="!editing()" (click)="toggleAllowed(dim, val[0])">{{ val[1] }}</button>
+                              }
+                            </div>
+                            @if (err('dimValues.' + dim)) { <span class="field-error">{{ err('dimValues.' + dim) }}</span> }
+                          </div>
+                        } @empty { <p class="muted">Choose a Variant Dimension Group to pick the allowed values.</p> }
+                      }
+
+                      @case ('variants') {
+                        @if (editing()) { <button type="button" class="btn btn-secondary btn-sm rp-gen" (click)="generateVariants()"><inf-icon name="grid" [size]="14" /> Generate variants from allowed values</button> }
+                        <div class="sub-grid-wrap"><table class="sub-grid">
+                          <thead><tr><th>Variant Number</th><th>Values</th><th>Variant Name</th><th>Variant GTIN</th><th>Status</th><th class="r">Price adj. <span class="lvl lvl-company">C</span></th><th class="r">Weight</th>@if (editing() && d.lifecycleStatus === 'Draft') {<th><span class="sr-only">Remove</span></th>}</tr></thead>
+                          <tbody>
+                            @for (row of d.variants; track row.id; let i = $index) {
+                              <tr [class.invalid]="!!err('variants.' + i)">
+                                <td class="mono strong">{{ row.variantCode }}</td>
+                                <td class="nowrap">{{ variantDims(row) }}</td>
+                                @if (editing()) {
+                                  <td><input [value]="row.variantName" maxlength="150" (input)="cell($any(row), 'variantName', $any($event.target).value)" aria-label="Variant name" /></td>
+                                  <td><input class="mono" inputmode="numeric" maxlength="14" [value]="row.variantGtin" (input)="cell($any(row), 'variantGtin', $any($event.target).value)" aria-label="Variant GTIN" [class.bad]="!gtinOk(row.variantGtin)" /></td>
+                                  <td><select (change)="cell($any(row), 'variantStatus', $any($event.target).value)" aria-label="Variant status">@for (o of variantStatuses; track o) {<option [value]="o" [selected]="o === row.variantStatus">{{ o }}</option>}</select></td>
+                                  <td><input type="number" step="0.01" class="r" [value]="row.variantPriceAdj ?? ''" (change)="cell($any(row), 'variantPriceAdj', num($any($event.target).value))" aria-label="Price adjustment" /></td>
+                                  <td><input type="number" step="0.0001" min="0" class="r" [value]="row.variantWeight ?? ''" placeholder="Inherit" (change)="cell($any(row), 'variantWeight', num($any($event.target).value))" aria-label="Weight override" /></td>
+                                  @if (d.lifecycleStatus === 'Draft') { <td class="c"><button type="button" class="icon-btn sm" (click)="removeRow(g, i)" [attr.aria-label]="'Remove ' + row.variantCode"><inf-icon name="trash" [size]="14" /></button></td> }
+                                } @else {
+                                  <td>{{ row.variantName }}</td><td class="mono">{{ row.variantGtin || '—' }}</td><td><inf-status [value]="row.variantStatus === 'Inherit' ? d.lifecycleStatus : row.variantStatus" /></td>
+                                  <td class="r">{{ row.variantPriceAdj ? (row.variantPriceAdj > 0 ? '+' : '') + row.variantPriceAdj : '0' }}</td><td class="r">{{ row.variantWeight ?? 'Inherit' }}</td>
+                                }
+                              </tr>
+                              @if (err('variants.' + i)) { <tr class="row-error"><td colspan="8">{{ err('variants.' + i) }}</td></tr> }
+                            } @empty { <tr><td colspan="8" class="sub-empty">No variants yet. Allow dimension values, then generate them.</td></tr> }
+                          </tbody>
+                        </table></div>
+                      }
+
+                      @case ('docs') {
+                        @if (editing()) {
+                          <div class="rp-drop" [class.over]="dropOver() === 'docs'" (dragover)="dragOver('docs', $event)" (dragleave)="dropOver.set(null)" (drop)="dropDocs($event)">
+                            <inf-icon name="upload" [size]="20" />
+                            <span>Drag files here, or</span>
+                            <label class="btn btn-secondary btn-sm">Choose files<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.txt,.docx,.xlsx" (change)="pickDocs($any($event.target))" class="sr-only" /></label>
+                            <label class="rp-drop-type">as <select (change)="newDocType.set($any($event.target).value)" aria-label="Attachment type">@for (t of docTypes; track t) {<option [value]="t" [selected]="t === newDocType()">{{ t }}</option>}</select></label>
+                            <span class="muted">PDF, image, text, Word or Excel, up to 10 MB. Same file name again = next version.</span>
+                          </div>
+                        }
+                        <div class="sub-grid-wrap"><table class="sub-grid">
+                          <thead><tr><th>Type</th><th>File</th><th class="r">Version</th><th class="r">Size</th><th>Virus scan</th><th>Uploaded</th>@if (editing()) {<th><span class="sr-only">Remove</span></th>}</tr></thead>
+                          <tbody>
+                            @for (x of d.docs; track x.id; let i = $index) {
+                              <tr>
+                                <td>@if (editing()) {<select (change)="cell($any(x), 'docType', $any($event.target).value)" aria-label="Attachment type">@for (t of docTypes; track t) {<option [value]="t" [selected]="t === x.docType">{{ t }}</option>}</select>} @else {{{ x.docType }}}</td>
+                                <td><button type="button" class="link-btn" (click)="download(x)" [disabled]="x.scanStatus === 'Infected'">{{ x.fileName }}</button></td>
+                                <td class="r">v{{ x.version }}</td><td class="r">{{ fileSize(x.size) }}</td>
+                                <td><span class="scan scan-{{ x.scanStatus.toLowerCase() }}" [attr.title]="x.scanStatus === 'Pending' ? 'Waiting for the virus scanner' : null">{{ x.scanStatus }}</span></td>
+                                <td class="muted">{{ x.uploadedBy }} · {{ fmtDate(x.uploadedAt.slice(0, 10)) }}</td>
+                                @if (editing()) { <td class="c"><button type="button" class="icon-btn sm" (click)="removeRow($any(g), i)" [attr.aria-label]="'Remove ' + x.fileName"><inf-icon name="trash" [size]="14" /></button></td> }
+                              </tr>
+                            }
+                            @for (p of pendingDocs(); track p.id) {
+                              <tr class="pending">
+                                <td><select (change)="setPendingType(p.id, $any($event.target).value)" aria-label="Attachment type">@for (t of docTypes; track t) {<option [value]="t" [selected]="t === p.docType">{{ t }}</option>}</select></td>
+                                <td>{{ p.file.name }}</td><td class="r muted">new</td><td class="r">{{ fileSize(p.file.size) }}</td><td class="muted" colspan="2">Uploads when you save</td>
+                                <td class="c"><button type="button" class="icon-btn sm" (click)="removePending(p.id)" [attr.aria-label]="'Remove ' + p.file.name"><inf-icon name="trash" [size]="14" /></button></td>
+                              </tr>
+                            }
+                            @if (!d.docs.length && !pendingDocs().length) { <tr><td colspan="7" class="sub-empty">No attachments yet.</td></tr> }
+                          </tbody>
+                        </table></div>
+                      }
+
+                      @default {
+                        <div class="sub-grid-wrap"><table class="sub-grid">
+                          <thead><tr>
+                            @for (c of g.cols; track c.key) { <th [class.r]="['int', 'decimal', 'currency'].includes(c.kind)" [style.min-width.px]="editing() ? c.width : null">{{ c.label }}</th> }
+                            @if (g.key === 'uomConv') { <th>Means</th> }
+                            @if (editing()) { <th><span class="sr-only">Remove</span></th> }
+                          </tr></thead>
+                          <tbody>
+                            @for (row of gridRows(g); track $any(row)['id']; let i = $index) {
+                              <tr [class.invalid]="!!err(g.key + '.' + i)">
+                                @for (c of g.cols; track c.key) {
+                                  <td [class.r]="['int', 'decimal', 'currency'].includes(c.kind)">
+                                    @if (editing()) {
+                                      @switch (c.kind) {
+                                        @case ('select') {
+                                          <select (change)="cell(row, c.key, $any($event.target).value)" [attr.aria-label]="c.label">
+                                            @if (c.key === 'docId') {
+                                              <option value="" [selected]="!row[c.key]">None</option>
+                                              @for (x of certDocs(); track x.id) { <option [value]="x.id" [selected]="x.id === row[c.key]">{{ x.fileName }} v{{ x.version }}</option> }
+                                            } @else if (c.list === 'uom') {
+                                              @for (u of uoms; track u.code) { <option [value]="u.code" [selected]="u.code === row[c.key]">{{ u.code }}</option> }
+                                            } @else if (c.list === 'currency') {
+                                              @for (u of currencies; track u) { <option [value]="u" [selected]="u === row[c.key]">{{ u }}</option> }
+                                            } @else {
+                                              @for (o of c.options ?? []; track o) { <option [value]="o" [selected]="o === row[c.key]">{{ o }}</option> }
+                                            }
+                                          </select>
+                                        }
+                                        @case ('lookup') {
+                                          <select (change)="cell(row, c.key, num($any($event.target).value))" [attr.aria-label]="c.label">
+                                            <option value="" [selected]="row[c.key] == null">Choose…</option>
+                                            @for (x of vendors; track x.id) { <option [value]="x.id" [selected]="x.id === row[c.key]">{{ x.code }} · {{ x.name }}</option> }
+                                          </select>
+                                        }
+                                        @case ('date') { <input type="date" [value]="row[c.key] ?? ''" (change)="cell(row, c.key, $any($event.target).value)" [attr.aria-label]="c.label" /> }
+                                        @case ('gtin') { <input class="mono" inputmode="numeric" maxlength="14" [value]="row[c.key] ?? ''" (input)="cell(row, c.key, $any($event.target).value)" [attr.aria-label]="c.label" [class.bad]="!gtinOk(row[c.key])" /> }
+                                        @case ('int') { <input type="number" step="1" min="0" class="r" [value]="row[c.key] ?? ''" (change)="cell(row, c.key, num($any($event.target).value))" [attr.aria-label]="c.label" /> }
+                                        @case ('decimal') { <input type="number" step="any" min="0" class="r" [value]="row[c.key] ?? ''" (change)="cell(row, c.key, num($any($event.target).value))" [attr.aria-label]="c.label" /> }
+                                        @case ('currency') { <input type="number" step="0.0001" min="0" class="r" [value]="row[c.key] ?? ''" (change)="cell(row, c.key, num($any($event.target).value))" [attr.aria-label]="c.label" /> }
+                                        @default { <input [value]="row[c.key] ?? ''" [attr.maxlength]="c.max || null" (input)="cell(row, c.key, $any($event.target).value)" [attr.aria-label]="c.label" /> }
+                                      }
+                                    } @else {
+                                      @switch (c.kind) {
+                                        @case ('lookup') { {{ lookupName(row[c.key]) || '—' }} }
+                                        @case ('date') { {{ row[c.key] ? fmtDate($any(row[c.key])) : '—' }} }
+                                        @case ('select') { @if (c.key === 'docId') { {{ row[c.key] ? 'Attached' : '—' }} } @else { {{ row[c.key] || '—' }} } }
+                                        @default { <span [class.mono]="c.kind === 'gtin'">{{ row[c.key] ?? '—' }}</span> }
+                                      }
+                                    }
+                                  </td>
+                                }
+                                @if (g.key === 'uomConv') { <td class="muted">1 {{ row['fromUom'] }} = {{ row['factor'] ?? '?' }} {{ row['toUom'] }}</td> }
+                                @if (editing()) { <td class="c"><button type="button" class="icon-btn sm" (click)="removeRow(g, i)" [attr.aria-label]="'Remove row ' + (i + 1)"><inf-icon name="trash" [size]="14" /></button></td> }
+                              </tr>
+                              @if (err(g.key + '.' + i)) { <tr class="row-error"><td [attr.colspan]="g.cols.length + 2">{{ err(g.key + '.' + i) }}</td></tr> }
+                              @else if (warn(g.key + '.' + i)) { <tr class="row-warn"><td [attr.colspan]="g.cols.length + 2"><inf-icon name="alert" [size]="12" /> {{ warn(g.key + '.' + i) }}</td></tr> }
+                            } @empty {
+                              <tr><td [attr.colspan]="g.cols.length + 2" class="sub-empty">None yet.</td></tr>
+                            }
+                          </tbody>
+                        </table></div>
+                        @if (editing()) { <button type="button" class="btn btn-ghost btn-sm add-row" (click)="addRow(g)"><inf-icon name="plus" [size]="14" /> Add {{ g.key === 'vendors' ? 'vendor' : g.key === 'uomConv' ? 'conversion' : g.key === 'packLevels' ? 'pack level' : 'certificate' }}</button> }
+                      }
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      } @else if (!loading()) {
+        <div class="card rp-empty">
+          <inf-icon name="boxes" [size]="28" />
+          <p>No product selected.</p>
+          @if (canChange()) { <button type="button" class="btn btn-primary btn-sm" (click)="create()"><inf-icon name="plus" [size]="14" /> New released product</button> }
+        </div>
+      }
+    </section>
+  </div>
+
+  <!-- Workflow dialog -->
+  @if (dialog(); as s) {
+    <div class="rp-scrim" (click)="dialog.set(null)"></div>
+    <div class="rp-dialog card" role="dialog" aria-modal="true" aria-labelledby="rp-dlg-title">
+      <h2 id="rp-dlg-title">{{ s.label }}: {{ draft()?.productCode }}</h2>
+      <p class="muted">{{ draft()?.lifecycleStatus }} → <b>{{ s.action === 'submit' ? 'In Review' : s.action === 'approve' || s.action === 'unblock' ? 'Active' : s.action === 'reject' ? 'Draft' : s.action === 'block' ? 'Blocked' : s.action === 'phaseOut' ? 'Phase-Out' : s.action === 'obsolete' ? 'Obsolete' : 'Archived' }}</b>
+        @if (s.action === 'approve') { · version {{ (draft()?.versionNo ?? 0) + 1 }} }</p>
+      <label class="cfield field">
+        <span class="cf-label">Reason@if (s.needsReason) {<span class="req">*</span>}</span>
+        <textarea rows="3" maxlength="500" [value]="s.reason" (input)="setDialog({ reason: $any($event.target).value })" placeholder="Why is the status changing?"></textarea>
+      </label>
+      <label class="cfield field">
+        <span class="cf-label">Effective date</span>
+        <input type="date" [value]="s.effectiveDate" (change)="setDialog({ effectiveDate: $any($event.target).value })" />
+        <span class="cf-hint">Leave empty for today. A future date schedules the change.</span>
+      </label>
+      @if (s.action === 'phaseOut' || s.action === 'obsolete') {
+        <label class="cfield field">
+          <span class="cf-label">Replaced by product</span>
+          <select (change)="setDialog({ replacedById: num($any($event.target).value) })">
+            <option value="" [selected]="s.replacedById == null">No successor</option>
+            @for (o of refs(); track o.productId) { @if (o.productId !== draft()?.productId) { <option [value]="o.productId" [selected]="o.productId === s.replacedById">{{ o.productCode }} · {{ o.productName }}</option> } }
+          </select>
+          <span class="cf-hint">Set it when a successor exists, so buyers and sellers are pointed to it.</span>
+        </label>
+      }
+      @if (s.error) { <div class="login-error" role="alert"><inf-icon name="alert" [size]="16" /><span>{{ s.error }}</span></div> }
+      <div class="rp-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="dialog.set(null)">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="confirmTransition()" [disabled]="s.busy">{{ s.busy ? 'Working…' : s.label }}</button>
+      </div>
+    </div>
+  }
+
+  <!-- Release dialog -->
+  @if (releaseOpen()) {
+    <div class="rp-scrim" (click)="releaseOpen.set(false)"></div>
+    <div class="rp-dialog card" role="dialog" aria-modal="true" aria-labelledby="rp-rel-title">
+      <h2 id="rp-rel-title">Release {{ draft()?.productCode }} to another company</h2>
+      <p class="muted">Global values are shared. Company and site values start from the new company's defaults: currency, shipping site, prices and the vendor list are set there.</p>
+      <label class="cfield field">
+        <span class="cf-label">Company</span>
+        <select (change)="releaseTo.set($any($event.target).value)">
+          @for (c of releaseTargets(); track c.code) { <option [value]="c.code" [selected]="c.code === releaseTo()">{{ c.code }} · {{ c.name }}</option> }
+        </select>
+      </label>
+      <div class="rp-dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="releaseOpen.set(false)">Cancel</button>
+        <button type="button" class="btn btn-primary" (click)="release()">Release</button>
+      </div>
+    </div>
+  }
+</div>

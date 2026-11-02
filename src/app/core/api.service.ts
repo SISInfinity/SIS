@@ -41,13 +41,31 @@ export class ApiService {
   put<T>(path: string, body?: unknown) { return this.request<T>('PUT', path, body); }
   delete<T>(path: string) { return this.request<T>('DELETE', path); }
 
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /** Sends a file as the request body (images, attachments). */
+  async upload<T>(method: 'PUT' | 'POST', path: string, file: Blob, headers: Record<string, string> = {}): Promise<T> {
+    return this.request<T>(method, path, file, { 'Content-Type': file.type || 'application/octet-stream', ...headers });
+  }
+
+  /** Downloads a file (with the sign-in token) as a blob. */
+  async blob(path: string): Promise<Blob> {
+    const res = await fetch(this.base + path, { headers: this.token() ? { Authorization: `Bearer ${this.token()}` } : {} }).catch(() => null);
+    if (!res) throw new ApiError(0, "Can't reach the SIS Infinity server. Check your connection and try again.");
+    if (!res.ok) {
+      let msg = `The server returned an error (${res.status}).`;
+      try { msg = String((await res.json())?.error ?? msg); } catch { /* not JSON */ }
+      if (res.status === 401) this.onUnauthorized();
+      throw new ApiError(res.status, msg);
+    }
+    return res.blob();
+  }
+
+  async request<T>(method: string, path: string, body?: unknown, rawHeaders?: Record<string, string>): Promise<T> {
     let res: Response;
     try {
       res = await fetch(this.base + path, {
         method,
-        headers: { Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(this.token() ? { Authorization: `Bearer ${this.token()}` } : {}) },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        headers: { Accept: 'application/json', ...(rawHeaders ?? (body !== undefined ? { 'Content-Type': 'application/json' } : {})), ...(this.token() ? { Authorization: `Bearer ${this.token()}` } : {}) },
+        body: rawHeaders ? (body as Blob) : body !== undefined ? JSON.stringify(body) : undefined,
       });
     } catch {
       throw new ApiError(0, "Can't reach the SIS Infinity server. Check your connection and try again.");

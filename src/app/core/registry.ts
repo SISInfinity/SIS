@@ -701,20 +701,20 @@ export const MODULES: ModuleDef[] = [
         ],
       },
       {
-        id: 'released-products', name: 'Released Products', noun: 'released product', group: 'Products', icon: 'check', count: 18, titleKey: 'name',
-        advancedGrid: true,
-        related: [
-          { title: 'Category assignments', page: 'products-by-category', key: 'product', match: 'name', omit: ['product'] },
-          { title: 'Bills of materials', page: 'bom-mapping', key: 'product', match: 'name', omit: ['product'] },
-          { title: 'Operations', page: 'product-operations', key: 'product', match: 'name', omit: ['product'] },
-        ],
+        // List rows mirror the released products kept in the product tables (/api/released-products); one row per product and company.
+        id: 'released-products', name: 'Released Products', noun: 'released product', group: 'Products', icon: 'check', count: 0, titleKey: 'name',
         columns: [
-          id('ITM-', 'Item number', { gen: { k: 'seq', prefix: 'ITM-', start: 10010 } }), cyc('name', 'Product name', [], { width: 220, required: true }),
-          list('company', 'Company', ['AE01', 'AE02', 'SA01', 'OM01'], { width: 100 }), txt('category', 'Category', 'categories', { width: 160 }),
-          list('type', 'Product type', ['Item', 'Service'], { width: 110 }), list('unit', 'Unit', ['pcs', 'm', 'kg', 'roll', 'box'], { width: 80 }),
-          money('price', 'Base price', 2, 4200), status(['Active', 'Draft', 'Discontinued'], [8, 1, 1]),
+          { key: 'id', label: 'Release', type: 'id', gen: { k: 'derived' }, width: 150, readonly: true },
+          { key: 'code', label: 'Product number', type: 'text', gen: { k: 'derived' }, width: 130 },
+          { key: 'name', label: 'Product name', type: 'text', gen: { k: 'derived' }, width: 220 },
+          { key: 'company', label: 'Company', type: 'text', gen: { k: 'derived' }, width: 100 },
+          { key: 'category', label: 'Item category', type: 'text', gen: { k: 'derived' }, width: 150 },
+          { key: 'type', label: 'Product type', type: 'text', gen: { k: 'derived' }, width: 110 },
+          { key: 'unit', label: 'Base UoM', type: 'text', gen: { k: 'derived' }, width: 90 },
+          { key: 'price', label: 'Base sales price', type: 'money', gen: { k: 'derived' }, width: 140 },
+          { key: 'completeness', label: 'Completeness', type: 'percent', gen: { k: 'derived' }, width: 120 },
+          st('status', 'Lifecycle status', ['Draft', 'In Review', 'Active', 'Blocked', 'Phase-Out', 'Obsolete', 'Archived'], [0, 0, 1]),
         ],
-        derive: (r, _rng, i) => { r['name'] = ITEM_NAMES[i % ITEM_NAMES.length]; },
       },
       {
         id: 'products-by-category', name: 'Products by category', noun: 'category assignment', group: 'Products', icon: 'tag', count: 36, titleKey: 'product',
@@ -1631,7 +1631,7 @@ export const STATUS_TONES: Record<string, 'success' | 'warning' | 'danger' | 'in
   const t: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {};
   const set = (tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral', s: string) => s.split('|').forEach((x) => (t[x] = tone));
   set('success', 'Active|Approved|Posted|Paid|Completed|Received|Delivered|Reconciled|Matched|Passed|Enabled|In service|Running|Valid|Available|Won|Published|Filled|On track|In stock|Verified|Applied|Credited|Awarded|Released|Invoiced|Ended|Shipped|Success|Reported finished|Closed|Succeeded|Online|Connected|Processed|Enforced|Ready|Compliant');
-  set('warning', 'Pending approval|On hold|Low stock|Expiring|At risk|In review|Under review|Partially paid|Partially received|Suggested match|Probation|Promise to pay|Paused|Unapplied|Delayed|Draft|Idle|Under maintenance|In workshop|Vacant|Shortlisted|Returned|Major|High|Expected|Arrived|Partially succeeded|Degraded|Retrying|Monitored|Pending verification|Paper out|Maintenance|Queued|Preview|Warning|Over-licensed');
+  set('warning', 'In Review|Phase-Out|Pending approval|On hold|Low stock|Expiring|At risk|In review|Under review|Partially paid|Partially received|Suggested match|Probation|Promise to pay|Paused|Unapplied|Delayed|Draft|Idle|Under maintenance|In workshop|Vacant|Shortlisted|Returned|Major|High|Expected|Arrived|Partially succeeded|Degraded|Retrying|Monitored|Pending verification|Paper out|Maintenance|Queued|Preview|Warning|Over-licensed');
   set('danger', 'Blocked|Overdue|Rejected|Failed|Error|Out of stock|Expired|Locked|Down|Off track|Flagged|Exception|Escalated|Critical|Denied|Out of service|Unmatched|Declined|Voided|Offline|Bounced|Under-licensed');
   set('info', 'Submitted|In progress|Sent|In transit|Scheduled|Picking|Started|Executing|Confirmed|Contacted|Investigating|Corrective action|Counting|Receiving|Reconciling|Imported|Calculated|Committed|Planned|Created|Loaded|Packed|Proposal|New|Open order|Bids received|Interviewing|Medium|Waiting|Open|Running');
   return t;

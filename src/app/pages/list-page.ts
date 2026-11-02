@@ -6,6 +6,7 @@ import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { PaneAction, Row } from '../core/models';
 import { releaseMessage, releaseProducts } from '../core/page-actions';
+import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { destinationFor } from '../core/workbench.service';
@@ -57,6 +58,7 @@ export class ListPage {
   readonly status = input<string | undefined>();
 
   private data = inject(DataService);
+  private released = inject(ReleasedProductService);
   private router = inject(Router);
   private toast = inject(ToastService);
   private titleSvc = inject(Title);
@@ -120,7 +122,7 @@ export class ListPage {
       case 'release': {
         if (!this.canChange() || !selected.length) return;
         this.busy.set(true);
-        const res = await releaseProducts(this.data, selected).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
+        const res = await releaseProducts(this.data, selected, 'AE01', this.released).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
         this.busy.set(false);
         if (!res) return;
         this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',

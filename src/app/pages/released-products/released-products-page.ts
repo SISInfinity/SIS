@@ -1,0 +1,680 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
+import { Router } from '@angular/router';
+import { pageTrail } from '../../core/breadcrumb.service';
+import { fmtDate } from '../../core/format';
+import { PermissionsService } from '../../core/permissions.service';
+import {
+  CERT_TYPES, DOC_TYPES, FIELDS, type FieldDef, GRIDS, type GridDef, PACK_LEVELS, type ReleasedProduct, SECTIONS, type SectionId, SITE_KEYS,
+  VARIANT_STATUS, applyCategoryDefaults, getVal, setVal, variantCode, variantName,
+} from '../../core/product-data';
+import {
+  ATTRIBUTE_SETS, BOMS, COMPANIES, COUNTRIES, CURRENCIES, DG_CODES, DIMENSION_VALUES, HS_CODES, ITEM_CATEGORIES, ITEM_CATEGORY_MAP, LISTS, LOCATIONS,
+  type ListName, TAX_GROUPS, UOMS, VARIANT_DIMENSIONS, type VariantDimension, VENDORS, WAREHOUSES, companyFacts, dimsOfGroup, leaves, lookup, sitesOf,
+} from '../../core/product-masters';
+import {
+  ALLOWED_TRANSACTIONS, type Action, type ProductRef, TRANSITIONS, completeness, gridShown, gtinValid, isReleased, lockReason, normalize,
+  parseReleaseId, productProblems, required, sectionShown, shown, templateOf, transitionsFor,
+} from '../../core/product-rules';
+import { type PendingDoc, ProductError, type ReleasedSummary, ReleasedProductService } from '../../core/released-product.service';
+import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
+import { SessionService } from '../../core/session.service';
+import { ToastService } from '../../core/toast.service';
+import { WorkbenchService, destinationFor } from '../../core/workbench.service';
+import { IconComponent } from '../../shared/icon';
+import { PageHeaderComponent } from '../../shared/page-header';
+import { StatusPillComponent } from '../../shared/status-pill';
+import { type Opt, ProductFieldComponent } from './product-field';
+
+const MOD = 'product-management';
+const PAGE = 'released-products';
+const LEVEL_NAMES = [['G', 'Global', 'same for every company'], ['C', 'Company', 'per company'], ['S', 'Site', 'per site'], ['WH', 'Warehouse', "the site's default warehouse"]] as const;
+/** Which section an error key belongs to. */
+function sectionOfKey(key: string): SectionId {
+  const base = key.split(/[.@]/)[0];
+  const f = FIELDS.find((x) => x.key === base);
+  if (f) return f.section;
+  return GRIDS.find((g) => g.key === base)?.section ?? 'general';
+}
+
+interface DialogState { action: Action; label: string; reason: string; effectiveDate: string; replacedById: number | null; needsReason: boolean; busy: boolean; error: string }
+
+/**
+ * Released Products: list and details of products released to a company, with ten sections of global,
+ * company and site values, child grids, completeness and the lifecycle workflow.
+ */
+@Component({
+  selector: 'inf-released-products-page',
+  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent],
+  templateUrl: './released-products-page.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'onKey($event)' },
+})
+export class ReleasedProductsPage {
+  readonly recordId = input<string | undefined>();
+
+  private svc = inject(ReleasedProductService);
+  private router = inject(Router);
+  private toast = inject(ToastService);
+  private titleSvc = inject(Title);
+  private wb = inject(WorkbenchService);
+  private session = inject(SessionService);
+  private perms = inject(PermissionsService);
+  protected canChange = computed(() => this.perms.canChange(MOD, PAGE));
+  protected role = computed(() => this.session.user().roleKey);
+
+  protected readonly levels = LEVEL_NAMES;
+  protected readonly companies = COMPANIES;
+  protected readonly docTypes = DOC_TYPES;
+  protected readonly certTypes = CERT_TYPES;
+  protected readonly packLevels = PACK_LEVELS;
+  protected readonly variantStatuses = VARIANT_STATUS;
+  protected readonly currencies = CURRENCIES;
+  protected readonly vendors = VENDORS;
+  protected readonly uoms = UOMS;
+  protected readonly statusFilters = ['All', 'Draft', 'In Review', 'Active', 'Phase-Out', 'Blocked', 'Obsolete', 'Archived'];
+
+  /* ---------------- context ---------------- */
+  private defaultCompany = (() => { const m = /\(([A-Z0-9]{2,5})\)/.exec(this.session.user().legalEntity); return m && COMPANIES.some((c) => c.code === m[1]) ? m[1] : 'AE01'; })();
+  protected parsed = computed(() => (this.recordId() ? parseReleaseId(this.recordId()!) : null));
+  /** Shared with the service so the choice survives moving between the list and record URLs (separate routes). */
+  protected company = this.svc.company;
+  protected sites = computed(() => sitesOf(this.company()));
+  protected site = signal('');
+  protected siteCode = computed(() => lookup(Number(this.site()))?.code ?? '');
+
+  /* ---------------- list ---------------- */
+  protected rows = signal<ReleasedSummary[]>([]);
+  protected loading = signal(true);
+  protected filter = signal('');
+  protected statusFilter = signal('All');
+  protected filtered = computed(() => {
+    const q = this.filter().trim().toLowerCase();
+    const st = this.statusFilter();
+    return this.rows().filter((r) => (st === 'All' || r.status === st) && (!q || `${r.code} ${r.name} ${r.itemCategory}`.toLowerCase().includes(q)));
+  });
+  protected selectedCode = computed(() => this.parsed()?.code ?? this.rows()[0]?.code ?? '');
+  protected refs = signal<ProductRef[]>([]);
+
+  /* ---------------- record ---------------- */
+  protected draft = signal<ReleasedProduct | null>(null);
+  protected original = signal('');
+  protected editing = signal(false);
+  protected isNew = signal(false);
+  protected saving = signal(false);
+  protected submitted = signal(false);
+  protected open = signal<Set<SectionId>>(new Set(['general']));
+  protected pending = signal<string | null>(null);
+  protected tick = signal(0);
+  protected serverErrors = signal<Record<string, string>>({});
+  protected imageUrl = signal('');
+  protected pendingImage = signal<File | null | undefined>(undefined);
+  protected pendingImageUrl = signal('');
+  protected pendingDocs = signal<PendingDoc[]>([]);
+  protected newDocType = signal('Spec sheet');
+  protected dropOver = signal<'image' | 'docs' | null>(null);
+  protected dialog = signal<DialogState | null>(null);
+  protected releaseOpen = signal(false);
+  protected releaseTo = signal('');
+  protected nextNumber = computed(() => { this.tick(); const d = this.draft(); return this.isNew() && d ? this.svc.nextNumber(d.itemCategoryCode) : ''; });
+
+  private originalObj = computed(() => (this.original() && !this.isNew() ? (JSON.parse(this.original()) as ReleasedProduct) : null));
+  protected dirty = computed(() => {
+    this.tick();
+    const d = this.draft();
+    return !!d && this.editing() && (JSON.stringify(d) !== this.original() || this.pendingImage() !== undefined || this.pendingDocs().length > 0);
+  });
+  protected allOpen = computed(() => this.visibleSections().every((s) => this.open().has(s.id)));
+  protected dest = computed(() => destinationFor(['m', MOD, PAGE]));
+  protected crumbs = computed(() => {
+    const d = this.draft();
+    return [
+      ...pageTrail(MODULE_MAP.get(MOD)!, findPage(MOD, PAGE), this.isNew() || !!this.recordId()),
+      ...(this.isNew() ? [{ label: 'New' }] : this.recordId() && d ? [{ label: `${d.productCode} · ${d.company}` }] : []),
+    ];
+  });
+
+  /* ---------------- rules ---------------- */
+  protected problems = computed(() => {
+    this.tick();
+    const d = this.draft();
+    if (!d) return { errors: {} as Record<string, string>, warnings: {} as Record<string, string> };
+    const others = this.refs().filter((r) => r.productId !== d.productId);
+    const p = productProblems(d, { today: TODAY, others, role: this.role(), original: this.originalObj() }, this.site());
+    return { errors: { ...this.serverErrors(), ...p.errors }, warnings: p.warnings };
+  });
+  protected complete = computed(() => { this.tick(); const d = this.draft(); return d ? completeness(d) : { pct: 0, filled: 0, total: 0, missing: [] }; });
+  protected err = (k: string) => (this.submitted() || !this.editing() ? this.problems().errors[k] ?? '' : '');
+  protected warn = (k: string) => this.problems().warnings[k] ?? '';
+  protected sectionErrors = computed(() => {
+    const out = new Map<SectionId, number>();
+    if (!this.submitted()) return out;
+    for (const k of Object.keys(this.problems().errors)) { const s = sectionOfKey(k); out.set(s, (out.get(s) ?? 0) + 1); }
+    return out;
+  });
+  /** Problems on sites other than the one shown. */
+  protected otherSiteErrors = computed(() => Object.entries(this.problems().errors).filter(([k]) => k.includes('@')).map(([k, v]) => ({ key: k, site: k.split('@')[1], msg: v })));
+  protected missingBySection = computed(() => {
+    const m = new Map<SectionId, number>();
+    for (const x of this.complete().missing) m.set(x.section, (m.get(x.section) ?? 0) + 1);
+    return m;
+  });
+  protected visibleSections = computed(() => { this.tick(); const d = this.draft(); return SECTIONS.filter((s) => !d || sectionShown(s.id, d)); });
+  protected hiddenSections = computed(() => { this.tick(); const d = this.draft(); return d ? SECTIONS.filter((s) => !sectionShown(s.id, d)) : []; });
+  protected transitions = computed(() => { this.tick(); const d = this.draft(); return d && !this.isNew() ? transitionsFor(d) : []; });
+  protected allowedTx = computed(() => { const d = this.draft(); return d ? ALLOWED_TRANSACTIONS[d.lifecycleStatus] : ''; });
+  protected releaseTargets = computed(() => { const d = this.draft(); return d ? COMPANIES.filter((c) => !d.releasedTo.includes(c.code) && sitesOf(c.code).length) : []; });
+  protected warnings = computed(() => Object.entries(this.problems().warnings));
+
+  /** Section → fieldset name → fields that show. */
+  protected layout = computed(() => {
+    this.tick();
+    const d = this.draft();
+    const site = this.site();
+    const out = new Map<SectionId, { name: string; fields: FieldDef[] }[]>();
+    if (!d) return out;
+    for (const s of SECTIONS) {
+      const groups: { name: string; fields: FieldDef[] }[] = [];
+      for (const f of FIELDS.filter((x) => x.section === s.id && x.kind !== 'hidden' && shown(x.key, d, site))) {
+        if (f.kind === 'image') continue;
+        let g = groups.find((x) => x.name === f.group);
+        if (!g) groups.push((g = { name: f.group, fields: [] }));
+        g.fields.push(f);
+      }
+      out.set(s.id, groups);
+    }
+    return out;
+  });
+  protected gridsFor = (s: SectionId) => { this.tick(); const d = this.draft(); return d ? GRIDS.filter((g) => g.section === s && gridShown(g.key, d)) : []; };
+
+  constructor() {
+    if (!this.company()) this.company.set(this.defaultCompany);
+    // Company and site follow the record being opened.
+    effect(() => {
+      const p = this.parsed();
+      if (p && COMPANIES.some((c) => c.code === p.company) && p.company !== untracked(this.company)) this.company.set(p.company);
+    });
+    effect(() => {
+      const co = this.company();
+      untracked(() => {
+        const sites = sitesOf(co);
+        if (!sites.some((s) => String(s.id) === this.site())) this.site.set(sites[0] ? String(sites[0].id) : '');
+        this.loadList(co);
+      });
+    });
+    effect(() => {
+      const code = this.selectedCode();
+      const rows = this.rows();
+      const co = this.company();
+      if (!code || !rows.length || this.isNew()) return;
+      untracked(() => this.select(co, code));
+    });
+    this.svc.refs().then((r) => this.refs.set(r), () => undefined);
+  }
+
+  private loadList(company: string) {
+    this.loading.set(true);
+    this.svc.list(company).then((r) => { if (this.company() === company) { this.rows.set(r); this.loading.set(false); } }, (e) => { this.loading.set(false); this.toast.show(e.message, 'danger'); });
+  }
+
+  private async select(company: string, code: string) {
+    const d = await this.svc.load(company, code).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
+    if (this.selectedCode() !== code || this.company() !== company) return;
+    this.setRecord(d);
+    if (d) {
+      this.titleSvc.setTitle(`${d.productName} | SIS Infinity`);
+      const dest = destinationFor(['m', MOD, PAGE, `${company}-${code}`], d.productName);
+      if (dest) this.wb.visit(dest);
+    }
+  }
+
+  private setRecord(d: ReleasedProduct | null) {
+    if (d) normalize(d);
+    this.draft.set(d);
+    this.original.set(d ? JSON.stringify(d) : '');
+    this.editing.set(false); this.isNew.set(false); this.submitted.set(false); this.pending.set(null); this.serverErrors.set({});
+    this.pendingImage.set(undefined); this.pendingImageUrl.set(''); this.pendingDocs.set([]);
+    this.imageUrl.set('');
+    if (d?.imageRef) this.svc.imageUrl(d.productCode, d.imageRef).then((u) => { if (this.draft()?.productCode === d.productCode) this.imageUrl.set(u); }, () => undefined);
+    this.tick.update((t) => t + 1);
+  }
+
+  /* ---------------- context changes ---------------- */
+  setCompany(code: string) {
+    if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+    this.company.set(code);
+    this.isNew.set(false);
+    this.router.navigate(['/m', MOD, PAGE]);
+  }
+  setSite(id: string) { this.site.set(id); this.tick.update((t) => t + 1); }
+
+  /* ---------------- list ---------------- */
+  choose(code: string) {
+    const id = `${this.company()}-${code}`;
+    if (this.dirty()) { this.pending.set(id); return; }
+    if (this.isNew()) this.isNew.set(false);
+    this.router.navigate(['/m', MOD, PAGE, id]);
+  }
+  listKey(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const list = this.filtered(); const i = list.findIndex((r) => r.code === this.selectedCode());
+    const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (next) { this.choose(next.code); setTimeout(() => document.getElementById(`rp-${next.code}`)?.focus()); }
+  }
+
+  /* ---------------- actions ---------------- */
+  edit() {
+    const d = this.draft();
+    if (!this.canChange() || !d) return;
+    // Changes to a product past Draft need a fresh reason.
+    if (d.lifecycleStatus !== 'Draft') { d.changeReason = ''; this.changed(); }
+    this.editing.set(true);
+  }
+
+  create() {
+    if (!this.canChange()) return;
+    if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+    const d = this.svc.blank(this.company());
+    normalize(d);
+    this.setRecord(d);
+    this.original.set(JSON.stringify(d));
+    this.isNew.set(true); this.editing.set(true);
+    this.open.set(new Set(['general']));
+    setTimeout(() => document.querySelector<HTMLInputElement>('.rp-detail input:not([type=checkbox])')?.focus());
+  }
+
+  discard() {
+    const p = this.pending();
+    if (this.isNew()) { this.isNew.set(false); this.setRecord(null); this.select(this.company(), this.selectedCode()); }
+    else { this.setRecord(JSON.parse(this.original()) as ReleasedProduct); }
+    this.pending.set(null);
+    if (p) this.router.navigate(['/m', MOD, PAGE, p]);
+  }
+
+  async save() {
+    const d = this.draft();
+    if (!d || this.saving()) return;
+    this.submitted.set(true);
+    const errs = Object.keys(this.problems().errors);
+    if (errs.length) { this.revealErrors(); return; }
+    this.saving.set(true);
+    const wasNew = this.isNew();
+    try {
+      let saved = wasNew ? await this.svc.create(d) : await this.svc.save(d);
+      // Files go up once the product exists.
+      const img = this.pendingImage();
+      if (img !== undefined) await this.svc.setImage(saved, img);
+      for (const p of this.pendingDocs()) await this.svc.uploadDoc(saved, p.file, p.docType);
+      if (img !== undefined || this.pendingDocs().length) saved = (await this.svc.load(saved.company, saved.productCode)) ?? saved;
+      this.saving.set(false);
+      this.setRecord(saved);
+      this.toast.show(wasNew ? `Created ${saved.productCode} as a draft. Complete the mandatory fields, then submit it for review.` : `Saved ${saved.productCode}.`);
+      this.loadList(this.company());
+      this.svc.refs().then((r) => this.refs.set(r), () => undefined);
+      const p = this.pending(); this.pending.set(null);
+      if (p) this.router.navigate(['/m', MOD, PAGE, p]);
+      else if (wasNew) this.router.navigate(['/m', MOD, PAGE, `${saved.company}-${saved.productCode}`]);
+    } catch (e) {
+      this.saving.set(false);
+      const fields = (e as ProductError).fields ?? (e as { fields?: Record<string, string> }).fields ?? {};
+      this.serverErrors.set(fields);
+      this.toast.show((e as Error).message, 'danger');
+      if (Object.keys(fields).length) this.revealErrors();
+    }
+  }
+
+  private revealErrors() {
+    const keys = Object.keys(this.problems().errors);
+    const otherSite = keys.find((k) => k.includes('@'));
+    this.open.update((s) => { const n = new Set(s); keys.forEach((k) => n.add(sectionOfKey(k))); return n; });
+    setTimeout(() => {
+      const el = document.querySelector<HTMLElement>('.rp-detail .field.invalid input, .rp-detail .field.invalid select, .rp-detail .field.invalid textarea, .rp-detail tr.invalid input, .rp-detail tr.invalid select, .rp-detail .invalid-block');
+      el?.focus(); el?.scrollIntoView({ block: 'center' });
+    });
+    const n = keys.length;
+    this.toast.show(n === 1 ? Object.values(this.problems().errors)[0] : `Fix ${n} highlighted fields before saving.${otherSite ? ' Some are on other sites.' : ''}`, 'danger');
+  }
+
+  async remove() {
+    const d = this.draft();
+    if (!d || this.isNew() || !this.canChange()) return;
+    try {
+      await this.svc.remove(d);
+      this.toast.show(`Deleted ${d.productCode} from ${d.company}.`);
+      this.setRecord(null);
+      this.loadList(this.company());
+      this.router.navigate(['/m', MOD, PAGE]);
+    } catch (e) { this.toast.show((e as Error).message, 'danger'); }
+  }
+
+  /* ---------------- workflow ---------------- */
+  openTransition(action: Action) {
+    const t = TRANSITIONS.find((x) => x.action === action)!;
+    const d = this.draft()!;
+    if (action === 'submit' && this.complete().pct < 100) {
+      this.toast.show(`Complete the mandatory fields first: ${this.complete().missing.length} missing.`, 'danger');
+      this.goToMissing();
+      return;
+    }
+    this.dialog.set({ action, label: t.label, reason: '', effectiveDate: '', replacedById: d.replacedById, needsReason: t.reason, busy: false, error: '' });
+    setTimeout(() => document.querySelector<HTMLElement>('.rp-dialog textarea, .rp-dialog input')?.focus());
+  }
+  async confirmTransition() {
+    const s = this.dialog();
+    const d = this.draft();
+    if (!s || !d) return;
+    if (s.needsReason && !s.reason.trim()) { this.dialog.set({ ...s, error: 'Give a reason for this change.' }); return; }
+    this.dialog.set({ ...s, busy: true, error: '' });
+    try {
+      const out = await this.svc.transition(d, {
+        action: s.action, reason: s.reason, effectiveDate: s.effectiveDate,
+        ...(['phaseOut', 'obsolete'].includes(s.action) ? { replacedById: s.replacedById } : {}),
+      });
+      this.dialog.set(null);
+      this.setRecord(out);
+      this.loadList(this.company());
+      this.toast.show(out.scheduledStatus ? `${out.productCode} will change to ${out.scheduledStatus} on ${fmtDate(out.scheduledOn)}.` : `${out.productCode} is now ${out.lifecycleStatus}.`);
+    } catch (e) {
+      this.dialog.set({ ...s, busy: false, error: (e as Error).message });
+    }
+  }
+  async cancelSchedule() {
+    const d = this.draft();
+    if (!d) return;
+    try { this.setRecord(await this.svc.cancelSchedule(d)); this.loadList(this.company()); this.toast.show('Cancelled the scheduled status change.'); }
+    catch (e) { this.toast.show((e as Error).message, 'danger'); }
+  }
+  setDialog(patch: Partial<DialogState>) { const s = this.dialog(); if (s) this.dialog.set({ ...s, ...patch, error: '' }); }
+
+  async release() {
+    const d = this.draft();
+    const to = this.releaseTo();
+    if (!d || !to) return;
+    try {
+      const out = await this.svc.release(d, to);
+      this.releaseOpen.set(false);
+      this.toast.show(`Released ${out.productCode} to ${to}. Its company and site values start from ${to}'s defaults.`, 'success', {
+        label: 'Open', run: () => { this.company.set(to); this.router.navigate(['/m', MOD, PAGE, `${to}-${out.productCode}`]); },
+      });
+      const cur = await this.svc.load(d.company, d.productCode);
+      if (cur) this.setRecord(cur);
+    } catch (e) { this.toast.show((e as Error).message, 'danger'); }
+  }
+
+  /* ---------------- fields ---------------- */
+  v = (f: FieldDef) => { this.tick(); const d = this.draft(); return d ? getVal(d, f.key, this.site()) : null; };
+  req = (f: FieldDef) => { this.tick(); const d = this.draft(); return !!d && required(f.key, d, this.site()); };
+  lock = (f: FieldDef) => { this.tick(); const d = this.draft(); return d && this.editing() ? (this.isNew() && f.key === 'itemCategoryCode' ? '' : lockReason(f.key, d, this.role())) : ''; };
+  siteLabel = (f: FieldDef) => (SITE_KEYS.has(f.key) ? this.siteCode() : '');
+
+  set(f: FieldDef, value: unknown) {
+    const d = this.draft();
+    if (!d) return;
+    const site = this.site();
+    const before = getVal(d, f.key, site);
+    setVal(d, f.key, site, value);
+    switch (f.key) {
+      case 'itemCategoryCode': case 'productType':
+        if (this.isNew() || d.productId == null) applyCategoryDefaults(d);
+        if (f.key === 'itemCategoryCode' && ITEM_CATEGORY_MAP.get(String(value))?.service) d.productType = 'Service';
+        break;
+      case 'productName':
+        if (!d.searchName || d.searchName === String(before ?? '').slice(0, 40)) d.searchName = String(value).trim().slice(0, 40);
+        break;
+      case 'baseUom':
+        if (d.purchaseUom === before) d.purchaseUom = String(value);
+        if (d.salesUom === before) d.salesUom = String(value);
+        break;
+      case 'volume': d.volumeOverride = value != null; break;
+      case 'defaultWhId': {
+        const s = d.sites[site];
+        if (s && s.defaultLocId != null && Number(lookup(s.defaultLocId)?.attrs?.['warehouse']) !== s.defaultWhId) s.defaultLocId = null;
+        break;
+      }
+      case 'isHazardous': if (!value) d.unNumber = ''; break;
+      case 'isCatchWeight': if (!value) d.secondaryUom = ''; break;
+      case 'isBatchTracked': if (!value) d.batchSeqId = null; break;
+      case 'productSubtype': if (value !== 'Product master') { d.dimValues = []; d.variantDimGroupId = null; } break;
+    }
+    this.changed();
+  }
+  autoVolume() { const d = this.draft(); if (d) { d.volumeOverride = false; this.changed(); } }
+
+  unitFor(f: FieldDef): string {
+    const d = this.draft();
+    if (!d) return '';
+    const co = companyFacts(d.company).currency;
+    switch (f.key) {
+      case 'stdPurchPrice': return d.purchCurrency || co;
+      case 'baseSalesPrice': return d.salesCurrency || co;
+      case 'standardCost': case 'avgCost': case 'lastPurchCost': return co;
+      case 'netWeight': case 'grossWeight': return d.weightUom;
+      case 'length': case 'width': case 'height': return d.dimensionUom;
+      case 'volume': return d.volumeUom;
+      case 'purchMoq': case 'purchMultiple': return d.purchaseUom;
+      case 'salesMoq': case 'salesMultiple': return d.salesUom;
+      case 'safetyStock': case 'reorderPoint': case 'maxQty': case 'fixedOrderQty': case 'costingLotSize': return d.baseUom;
+      case 'warrantyMonths': return 'months';
+    }
+    if (f.unit) return f.unit;
+    if (/Days$/.test(f.key)) return 'days';
+    if (f.kind === 'percent') return '%';
+    return '';
+  }
+
+  private allOptions = computed(() => {
+    this.tick();
+    const d = this.draft();
+    const site = this.site();
+    const out = new Map<string, Opt[]>();
+    if (!d) return out;
+    const fact = companyFacts(d.company);
+    for (const f of FIELDS) {
+      if (f.options && f.kind !== 'chips') { out.set(f.key, f.options.map((o) => ({ value: o, label: o }))); continue; }
+      const l = f.list;
+      if (!l) continue;
+      let o: Opt[] = [];
+      switch (l) {
+        case 'uom': o = UOMS.filter((u) => !f.uomClass || u.cls === f.uomClass).map((u) => ({ value: u.code, label: `${u.code} · ${u.name}` })); break;
+        case 'itemCategory': o = ITEM_CATEGORIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })); break;
+        case 'company': o = COMPANIES.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })); break;
+        case 'country': o = COUNTRIES.map(([c, n]) => ({ value: c, label: `${c} · ${n}` })); break;
+        case 'currency': o = CURRENCIES.map((c) => ({ value: c, label: c })); break;
+        case 'product': o = this.refs().filter((r) => r.productId !== d.productId).map((r) => ({ value: r.productId!, label: `${r.productCode} · ${r.productName}` })); break;
+        case 'hs': o = HS_CODES.map((h) => ({ value: h.code, label: `${h.code} · ${h.name}` })); break;
+        case 'dg': o = DG_CODES.map((h) => ({ value: h.code, label: `${h.code} · ${h.name}` })); break;
+        case 'category': case 'procCategory': case 'salesCategory': o = leaves(l).map((x) => ({ value: x.id, label: x.name, group: x.group })); break;
+        case 'warehouse': o = WAREHOUSES.filter((w) => String(w.attrs?.['site']) === site).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` })); break;
+        case 'location': {
+          const wh = d.sites[site]?.defaultWhId;
+          o = LOCATIONS.filter((x) => wh != null && x.attrs?.['warehouse'] === wh).map((x) => ({ value: x.id, label: x.code }));
+          break;
+        }
+        case 'site': o = sitesOf(d.company).map((s) => ({ value: s.id, label: `${s.code} · ${s.name}` })); break;
+        case 'taxGroup': o = TAX_GROUPS.map((t) => ({ value: t.id, label: t.attrs?.['kind'] === 'standard' ? `${t.name} ${fact.vatRate}%` : t.attrs?.['kind'] === 'zero' ? `${t.name} 0%` : t.name })); break;
+        case 'bom': o = BOMS.map((b) => ({ value: b.id, label: `${b.code} · ${b.name}${b.attrs?.['status'] !== 'Approved' ? ` (${String(b.attrs?.['status']).toLowerCase()})` : ''}` })); break;
+        case 'vendor':
+          // The primary vendor comes from the Approved Vendor List.
+          o = VENDORS.filter((v) => f.key !== 'primaryVendorId' || d.vendors.some((x) => x.vendorId === v.id) || v.id === d.primaryVendorId).map((v) => ({ value: v.id, label: `${v.code} · ${v.name}` }));
+          break;
+        case 'attributeSet': o = ATTRIBUTE_SETS.map((a) => ({ value: a.id, label: a.name })); break;
+        default: o = LISTS[l as ListName].map((x) => ({ value: x.id, label: ['storageDimGroup', 'variantDimGroup', 'atpRule', 'postingGroup', 'taxGroup', 'numberSeq'].includes(l) ? x.name : `${x.code} · ${x.name}` }));
+      }
+      out.set(f.key, o);
+    }
+    return out;
+  });
+  opts = (f: FieldDef) => this.allOptions().get(f.key) ?? [];
+
+  /* ---------------- sections ---------------- */
+  isOpen(id: SectionId) { return this.open().has(id); }
+  toggle(id: SectionId) { const n = new Set(this.open()); n.has(id) ? n.delete(id) : n.add(id); this.open.set(n); }
+  toggleAll() { this.open.set(this.allOpen() ? new Set() : new Set(this.visibleSections().map((s) => s.id))); }
+  goTo(id: SectionId, key?: string) {
+    this.open.update((s) => new Set(s).add(id));
+    setTimeout(() => {
+      const target = key ? document.querySelector<HTMLElement>(`[data-key="${key}"]`) : null;
+      (target ?? document.getElementById(`rps-${id}`))?.scrollIntoView({ behavior: 'smooth', block: key ? 'center' : 'start' });
+      target?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+    });
+  }
+  goToMissing() {
+    const m = this.complete().missing[0];
+    if (!m) return;
+    if (m.site && m.site !== this.site()) this.site.set(m.site);
+    if (!this.editing() && this.canChange()) this.edit();
+    this.goTo(m.section, m.key.split('.')[0]);
+  }
+  goToMissingItem(m: { key: string; section: SectionId; site?: string }) {
+    if (m.site && m.site !== this.site()) this.site.set(m.site);
+    this.goTo(m.section, m.key.split('.')[0]);
+  }
+
+  summary(id: SectionId): string[] {
+    this.tick();
+    const d = this.draft();
+    if (!d) return [];
+    const s = d.sites[this.site()];
+    const cat = ITEM_CATEGORY_MAP.get(d.itemCategoryCode)?.name;
+    const vendor = lookup(d.primaryVendorId)?.name;
+    switch (id) {
+      case 'general': return [cat ?? 'No item category', d.productType, lookup(d.brandId)?.name ?? ''].filter(Boolean);
+      case 'classification': return [lookup(d.categoryId)?.name ?? 'No category', d.hsCode ? `HS ${d.hsCode}` : '', d.isHazardous ? `Hazardous ${d.unNumber}` : ''].filter(Boolean);
+      case 'units': return [`Base ${d.baseUom}`, d.netWeight != null ? `${d.netWeight} ${d.weightUom}` : '', d.length != null ? `${d.length}×${d.width}×${d.height} ${d.dimensionUom}` : ''].filter(Boolean);
+      case 'variants': return d.isVariantMaster ? [lookup(d.variantDimGroupId)?.name ?? 'No dimension group', `${d.variants.length} variants`] : ['Not a product master'];
+      case 'inventory': return d.isStocked ? [lookup(d.storageDimGroupId)?.name ?? '', d.isBatchTracked ? 'Batch tracked' : '', d.serialControl !== 'None' ? `Serial ${d.serialControl.toLowerCase()}` : '', s?.pickingStrategy ?? ''].filter(Boolean) : ['Not stocked'];
+      case 'procurement': return d.isPurchasable ? [vendor ?? 'No primary vendor', `${d.vendors.length} approved vendor${d.vendors.length === 1 ? '' : 's'}`] : ['Not purchasable'];
+      case 'sales': return d.isSellable ? [d.baseSalesPrice != null ? `${d.salesCurrency} ${d.baseSalesPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : 'No price', d.salesChannels.join(', ')].filter(Boolean) : ['Not sellable'];
+      case 'manufacturing': return s ? [s.supplyType, s.supplyType === 'Make' || s.supplyType === 'Both' ? lookup(s.defaultBomId)?.code ?? 'No BOM' : '', `Rev ${d.revision || '—'}`].filter(Boolean) : [];
+      case 'costing': return [d.valuationMethod, s?.planningMethod ?? ''].filter(Boolean);
+      case 'lifecycle': return [d.lifecycleStatus, `Version ${d.versionNo}`, `${d.completenessPct}% complete`];
+    }
+  }
+
+  /* ---------------- grids ---------------- */
+  gridRows(g: GridDef): Record<string, unknown>[] { this.tick(); const d = this.draft(); return d ? ((d as unknown as Record<string, unknown>)[g.key] as Record<string, unknown>[]) ?? [] : []; }
+  cell(row: Record<string, unknown>, key: string, value: unknown) { row[key] = value; this.changed(); }
+  num(raw: string): number | null { if (raw === '' || raw == null) return null; const n = Number(raw); return Number.isFinite(n) ? n : null; }
+  addRow(g: GridDef) {
+    const d = this.draft();
+    if (!d) return;
+    const id = `${g.key}-${Date.now().toString(36)}`;
+    const co = companyFacts(d.company).currency;
+    switch (g.key) {
+      case 'certs': d.certs.push({ id, certType: 'Halal', certNo: '', issuer: '', validFrom: '', expiry: '', docId: '' }); break;
+      case 'uomConv': d.uomConv.push({ id, fromUom: d.purchaseUom !== d.baseUom ? d.purchaseUom : 'BOX', toUom: d.baseUom, factor: null }); break;
+      case 'packLevels': {
+        const next = PACK_LEVELS.find((l) => !d.packLevels.some((p) => p.level === l)) ?? 'Case';
+        d.packLevels.push({ id, level: next, uom: next === 'Each' ? d.baseUom : next === 'Pallet' ? 'PAL' : 'CTN', qty: next === 'Each' ? 1 : null, gtin: '', length: null, width: null, height: null });
+        break;
+      }
+      case 'vendors': d.vendors.push({ id, vendorId: null, vendorItem: '', leadTime: null, moq: null, price: null, ccy: co, validFrom: '', validTo: '', priority: d.vendors.length + 1 }); break;
+    }
+    this.changed();
+  }
+  removeRow(g: GridDef, i: number) {
+    const d = this.draft();
+    if (!d) return;
+    const list = (d as unknown as Record<string, unknown[]>)[g.key];
+    const [row] = list.splice(i, 1) as { id?: string; vendorId?: number }[];
+    if (g.key === 'vendors' && row?.vendorId === d.primaryVendorId) d.primaryVendorId = null;
+    if (g.key === 'docs' && row?.id) for (const c of d.certs) if (c.docId === row.id) c.docId = '';
+    this.changed();
+  }
+  gtinOk = (v: unknown) => !v || gtinValid(String(v));
+  uomsFor = () => UOMS;
+  lookupName = (id: unknown) => lookup(Number(id))?.name ?? '';
+
+  /* Dynamic attributes */
+  attributes = computed(() => { this.tick(); const d = this.draft(); return d ? templateOf(d) : []; });
+  templateName = computed(() => { this.tick(); return lookup(this.draft()?.attributeSetId)?.name ?? ''; });
+  setAttr(code: string, value: string) { const d = this.draft(); if (d) { d.attributes = { ...d.attributes, [code]: value }; this.changed(); } }
+
+  /* Variant matrix */
+  dims = computed(() => { this.tick(); return dimsOfGroup(this.draft()?.variantDimGroupId ?? null); });
+  dimValues = (dim: VariantDimension) => DIMENSION_VALUES[dim];
+  isAllowed = (dim: VariantDimension, code: string) => { this.tick(); return !!this.draft()?.dimValues.some((x) => x.dimension === dim && x.value === code && x.allowed); };
+  toggleAllowed(dim: VariantDimension, code: string) {
+    const d = this.draft();
+    if (!d) return;
+    const row = d.dimValues.find((x) => x.dimension === dim && x.value === code);
+    if (row) row.allowed = !row.allowed; else d.dimValues.push({ id: `dv-${dim}-${code}`, dimension: dim, value: code, allowed: true });
+    this.changed();
+  }
+  /** Adds a variant for every allowed combination that doesn't exist yet. Existing variants keep their numbers. */
+  generateVariants() {
+    const d = this.draft();
+    if (!d) return;
+    const dims = this.dims();
+    if (!dims.length) { this.toast.show('Choose a variant dimension group first.', 'info'); return; }
+    let combos: Partial<Record<VariantDimension, string>>[] = [{}];
+    for (const dim of dims) {
+      const vals = d.dimValues.filter((x) => x.dimension === dim && x.allowed).map((x) => x.value);
+      if (!vals.length) { this.toast.show(`Allow at least one ${dim} value first.`, 'info'); return; }
+      combos = combos.flatMap((c) => vals.map((v) => ({ ...c, [dim]: v })));
+    }
+    const order = VARIANT_DIMENSIONS.filter((x) => dims.includes(x));
+    let added = 0;
+    for (const c of combos) {
+      const code = variantCode(d.productCode || this.nextNumber(), c, order);
+      if (d.variants.some((v) => order.every((k) => v.dims[k] === c[k]))) continue;
+      d.variants.push({ id: `var-${Date.now().toString(36)}-${added}`, variantCode: code, variantName: variantName(d.variantNameRule, d.productName, c), variantGtin: '', variantStatus: 'Inherit', variantPriceAdj: 0, variantWeight: null, dims: c });
+      added++;
+    }
+    this.changed();
+    this.toast.show(added ? `Added ${added} variant${added === 1 ? '' : 's'}.` : 'Every allowed combination already has a variant.', added ? 'success' : 'info');
+  }
+  variantDims = (v: { dims: Partial<Record<VariantDimension, string>> }) => Object.entries(v.dims).map(([k, c]) => DIMENSION_VALUES[k as VariantDimension]?.find(([x]) => x === c)?.[1] ?? c).join(' · ');
+
+  /* ---------------- image and attachments ---------------- */
+  pickImage(input: HTMLInputElement) { const f = input.files?.[0]; input.value = ''; if (f) this.takeImage(f); }
+  dropImage(e: DragEvent) { e.preventDefault(); this.dropOver.set(null); const f = e.dataTransfer?.files?.[0]; if (f && this.editing()) this.takeImage(f); }
+  private takeImage(file: File) {
+    const bad = this.svc.checkImage(file);
+    if (bad) { this.toast.show(bad, 'danger'); return; }
+    this.pendingImage.set(file);
+    const r = new FileReader();
+    r.onload = () => this.pendingImageUrl.set(String(r.result));
+    r.readAsDataURL(file);
+    this.tick.update((t) => t + 1);
+  }
+  removeImage() { this.pendingImage.set(null); this.pendingImageUrl.set(''); this.tick.update((t) => t + 1); }
+  shownImage = computed(() => { const p = this.pendingImage(); return p === null ? '' : p ? this.pendingImageUrl() : this.imageUrl(); });
+
+  pickDocs(input: HTMLInputElement) { const files = [...(input.files ?? [])]; input.value = ''; this.takeDocs(files); }
+  dropDocs(e: DragEvent) { e.preventDefault(); this.dropOver.set(null); if (this.editing()) this.takeDocs([...(e.dataTransfer?.files ?? [])]); }
+  dragOver(kind: 'image' | 'docs', e: DragEvent) { if (!this.editing()) return; e.preventDefault(); this.dropOver.set(kind); }
+  private takeDocs(files: File[]) {
+    const ok: PendingDoc[] = [];
+    for (const f of files) {
+      const bad = this.svc.checkDoc(f);
+      if (bad) this.toast.show(bad, 'danger');
+      else ok.push({ id: `pending-${Date.now().toString(36)}-${ok.length}`, file: f, docType: f.type.startsWith('image/') ? 'Image' : this.newDocType() });
+    }
+    if (ok.length) { this.pendingDocs.update((l) => [...l, ...ok]); this.tick.update((t) => t + 1); }
+  }
+  removePending(id: string) { this.pendingDocs.update((l) => l.filter((x) => x.id !== id)); this.tick.update((t) => t + 1); }
+  setPendingType(id: string, t: string) { this.pendingDocs.update((l) => l.map((x) => (x.id === id ? { ...x, docType: t } : x))); }
+  download(doc: ReleasedProduct['docs'][number]) { const d = this.draft(); if (d) this.svc.downloadDoc(d, doc).catch((e) => this.toast.show(e.message, 'danger')); }
+  fileSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  certDocs = computed(() => { this.tick(); return this.draft()?.docs ?? []; });
+
+  changed() {
+    const d = this.draft();
+    if (d) normalize(d);
+    if (Object.keys(this.serverErrors()).length) this.serverErrors.set({});
+    this.tick.update((t) => t + 1);
+    this.draft.set(d ? { ...d } : null);
+  }
+  fmtDate = fmtDate;
+  categoryName = (c: string) => ITEM_CATEGORY_MAP.get(c)?.name ?? c;
+  companyName = (c: string) => COMPANIES.find((x) => x.code === c)?.name ?? c;
+  isReleased = (d: ReleasedProduct) => isReleased(d);
+
+  onKey(e: KeyboardEvent) {
+    if (this.dialog() && e.key === 'Escape') { this.dialog.set(null); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && this.editing()) { e.preventDefault(); this.save(); }
+    else if (e.key === 'F2' && !this.editing() && this.draft() && this.canChange()) { e.preventDefault(); this.edit(); }
+  }
+}

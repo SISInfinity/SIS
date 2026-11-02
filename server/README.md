@@ -26,7 +26,7 @@ For production: `npm run build && NODE_ENV=production npm start`. Set `STATIC_DI
 | File | What it holds |
 |---|---|
 | `db/schema.sql` | Tables, keys, checks and indexes |
-| `db/seed.sql` | Sample data: 2 users, 20 modules, 117 pages, 6,485 records, 6 companies. Regenerate with `npm run db:seed-file` after changing the registry |
+| `db/seed.sql` | Sample data: 2 users, 20 modules, 117 pages, 6,502 records, 6 companies, product master lists and 22 released products (35 company releases). Regenerate with `npm run db:seed-file` after changing the registry |
 
 Tables:
 
@@ -38,7 +38,12 @@ Tables:
 | `page_sequence` | Next record number per page (P-010028 ...) |
 | `record` | Every list page's rows as JSONB, with version for concurrent edits |
 | `company`, `company_asset` | Companies (details as JSONB) and their logo and banner images |
-| `audit_log` | Sign-ins, creates, updates, deletes, restores and releases |
+| `product` | Released products, global values (one row per product; `product_id` is an identity key, never shown or re-used) |
+| `product_company` | Company values for each company the product is released to |
+| `product_site` | Site values per site of the company, including the default location in the site's default warehouse |
+| `product_attribute`, `product_cert`, `product_uom_conv`, `product_pack_level`, `variant_dim_value`, `product_variant`, `product_variant_company`, `product_vendor`, `product_doc`, `product_image` | Child grids, the image and versioned attachments |
+| `lookup`, `uom`, `item_category`, `hs_code`, `dg_code` | Master lists behind the product lookups; `item_category.last_number` is the number sequence per category |
+| `audit_log` | Sign-ins, creates, updates, deletes, restores, releases, workflow steps, images and attachments |
 | `ai_request` | Infinity AI usage (tokens per request; questions aren't stored) |
 
 `npm run db:reset` drops every Infinity table and reloads the sample data. It deletes all data.
@@ -65,7 +70,18 @@ All under `/api`. Everything except sign-in and health needs `Authorization: Bea
 | `GET /companies` · `GET /companies/:id` | List · details (logo and banner as data URLs) |
 | `POST /companies` · `PUT /companies/:id` · `DELETE /companies/:id` | Super Admin only. Applies the company rules (code, required fields, TRN format, registration when Active ...). Logo ≤ 300 KB, banner ≤ 1 MB |
 | `GET /companies/:id/logo` · `/banner` | The image itself |
-| `POST /products/release` | `{ ids, company }` → adds products to Released Products as Draft, skipping ones already there |
+| `POST /products/release` | `{ ids, company }` → releases Global Products: a product already in Released Products (same name) is released to the company; otherwise a new Draft is created |
+| `GET /released-products?company=AE01` | Products released to a company (number, name, category, status, completeness, price) |
+| `GET /released-products/:company/:code` | One product as released to a company: global, company and site values, child grids, `_version` |
+| `GET /released-products/refs` · `/blank?company=` | Every product's identifiers (duplicate checks, Replaced By) · new-product defaults |
+| `POST /released-products` | Create a Draft. The number comes from the Item Category's sequence (FG-000013); Item Category defaults apply |
+| `PUT /released-products/:company/:code` | Update. `_version` gives 409 on a conflict; a change reason is required once the product has left Draft; locked fields are refused |
+| `POST /released-products/:company/:code/transition` | Workflow: `{ action: submit\|approve\|reject\|block\|unblock\|phaseOut\|obsolete\|archive, reason?, effectiveDate?, replacedById? }`. Submit needs 100 % completeness; the submitter can't approve (Super Admin can); a future date schedules the change |
+| `POST /released-products/:company/:code/cancel-schedule` | Cancel a scheduled status change |
+| `POST /released-products/:code/release` | `{ company }`: release an existing product to another company (that company's defaults) |
+| `DELETE /released-products/:company/:code` | Drafts without stock transactions only; the last release removes the product |
+| `PUT` · `GET` · `DELETE /released-products/:code/image` | Product image: body is the JPG/PNG (≤ 5 MB, content checked) |
+| `POST /released-products/:code/docs` · `GET` · `DELETE …/docs/:line` | Attachments: body is the file, headers `X-File-Name` and `X-Doc-Type`. Same name again = next version. PDF, image, text, Word, Excel ≤ 10 MB |
 | `GET /ai/status` · `POST /ai/ask` | Infinity AI. `{ question, moduleId?, history? }` → `{ text, metrics, bullets, links }` |
 
 Roles: a Super Admin can change everything. An Admin can read everything but gets 403 when changing pages under System administration › Company Structures, Security and Control, System configuration and Tax Setup.
@@ -82,6 +98,13 @@ TEST_DATABASE_URL=postgres://localhost/infinity_test npm test
 ```
 
 25 tests run the API against a real database (it is wiped first) and a stand-in OpenAI server: sign-in and lockout, roles, validation, numbering, concurrent edits, delete and restore, companies and images, release, preferences, AI and password change.
+
+## Released Products notes
+
+- **Virus scan:** attachments are stored with `scan_status = 'Pending'`. Connect a scanner (for example ClamAV) to set `Clean` or `Infected`; infected files can't be downloaded.
+- **Scheduler:** future-dated status changes are applied the next time the product or its list is read on or after the effective date. For a strict cut-over at midnight, call the list endpoint from a scheduled job.
+- **Master lists** (brands, vendors, categories, sites, warehouses ...) are seeded from `src/app/core/product-masters.ts` with fixed ids. Maintain them there, or build master-data pages on the `lookup` table.
+- **Translations:** Product Name, Long Description and Sales Text are marked translatable in the specification; this build stores one language.
 
 ## Security notes
 

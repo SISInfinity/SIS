@@ -14,6 +14,10 @@ import { LEGAL_ENTITIES, MODULES } from '../../src/app/core/registry';
 import { generateRows } from '../../src/app/core/sample-data';
 import { generateCompany } from '../../src/app/core/company-data';
 import { isMajorPage } from '../../src/app/core/permission-rules';
+import { TODAY } from '../../src/app/core/registry';
+import { DG_CODES, HS_CODES, ITEM_CATEGORIES, LISTS, UOMS, lookupId } from '../../src/app/core/product-masters';
+import { sampleProducts } from '../../src/app/core/product-samples';
+import { COMPANY_COLS, GLOBAL_COLS, SITE_COLS, toDb } from '../src/product-store';
 
 const q = (v: unknown) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
 const json = (v: unknown) => `${q(JSON.stringify(v))}::jsonb`;
@@ -86,9 +90,49 @@ LEGAL_ENTITIES.forEach((e, i) => {
   emit(`INSERT INTO company (id, name, country, currency, status, parent_id, detail) VALUES (${[d.id, d.name, d.country, d.currency, d.status, d.parent || null].map(q).join(', ')}, ${json(d)});`);
 });
 emit('');
+
+emit('-- Product master lists (lookups, units, item categories, HS and UN codes)');
+for (const rows of Object.values(LISTS)) for (const r of rows) {
+  const list = Object.entries(LISTS).find(([, v]) => v === rows)![0];
+  emit(`INSERT INTO lookup (id, list_type, code, name, parent_id, attrs) VALUES (${r.id}, ${q(list)}, ${q(r.code)}, ${q(r.name)}, ${r.parent ?? 'NULL'}, ${json(r.attrs ?? {})});`);
+}
+for (const u of UOMS) emit(`INSERT INTO uom (code, name, uom_class, to_base) VALUES (${q(u.code)}, ${q(u.name)}, ${q(u.cls)}, ${u.toBase});`);
+for (const h of HS_CODES) emit(`INSERT INTO hs_code (code, description) VALUES (${q(h.code)}, ${q(h.name)});`);
+for (const g of DG_CODES) emit(`INSERT INTO dg_code (code, description) VALUES (${q(g.code)}, ${q(g.name)});`);
+const products = sampleProducts(TODAY);
+for (const c of ITEM_CATEGORIES) {
+  const last = Math.max(0, ...products.filter((p) => p.itemCategoryCode === c.code).map((p) => Number(p.productCode.replace(/\D/g, ''))));
+  emit(`INSERT INTO item_category (code, name, number_prefix, last_number, posting_group_id, is_sellable, is_service) VALUES (${q(c.code)}, ${q(c.name)}, ${q(c.prefix)}, ${last}, ${lookupId('postingGroup', c.postingGroup)}, ${c.sellable}, ${!!c.service});`);
+}
+emit('');
+
+emit('-- Released products');
+const lit = (v: unknown) => { const x = toDb(v); return typeof x === 'number' || typeof x === 'boolean' ? String(x) : q(x); };
+const ins = (table: string, row: Record<string, unknown>) => emit(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).map(lit).join(', ')});`);
+const seenProduct = new Set<number>();
+for (const d of products) {
+  const g = d as unknown as Record<string, unknown>;
+  const id = d.productId!;
+  if (!seenProduct.has(id)) {
+    seenProduct.add(id);
+    ins('product', { product_id: id, ...Object.fromEntries(GLOBAL_COLS.map(([k, c]) => [c, g[k]])), created_by: 'u-admin', created_at: d.createdAt, modified_by: d.modifiedBy === 'Super Admin' ? 'u-superadmin' : 'u-admin', modified_at: d.modifiedAt, row_version: d.versionNo });
+    for (const [k, v] of Object.entries(d.attributes)) ins('product_attribute', { product_id: id, attr_code: k, value: v });
+    for (const r of d.certs) ins('product_cert', { product_id: id, line_id: r.id, cert_type: r.certType, cert_no: r.certNo, issuer: r.issuer, valid_from: r.validFrom, expiry_date: r.expiry, doc_id: r.docId });
+    for (const r of d.uomConv) ins('product_uom_conv', { product_id: id, line_id: r.id, from_uom: r.fromUom, to_uom: r.toUom, factor: r.factor });
+    for (const r of d.packLevels) ins('product_pack_level', { product_id: id, line_id: r.id, level: r.level, uom: r.uom, qty: r.qty, gtin: r.gtin, length: r.length, width: r.width, height: r.height });
+    for (const r of d.dimValues) ins('variant_dim_value', { product_id: id, dimension: r.dimension, value_code: r.value, allowed: r.allowed });
+    for (const v of d.variants) emit(`INSERT INTO product_variant (product_id, line_id, variant_code, variant_name, variant_gtin, variant_status, variant_weight, dims) VALUES (${id}, ${q(v.id)}, ${q(v.variantCode)}, ${q(v.variantName)}, ${lit(v.variantGtin)}, ${q(v.variantStatus)}, ${lit(v.variantWeight)}, ${json(v.dims)});`);
+  }
+  ins('product_company', { product_id: id, company_id: d.company, ...Object.fromEntries(COMPANY_COLS.map(([k, c]) => [c, g[k]])) });
+  for (const [site, s] of Object.entries(d.sites)) ins('product_site', { product_id: id, company_id: d.company, site_id: Number(site), ...Object.fromEntries(SITE_COLS.map(([k, c]) => [c, (s as unknown as Record<string, unknown>)[k]])) });
+  for (const v of d.variants) ins('product_variant_company', { product_id: id, line_id: v.id, company_id: d.company, variant_price_adj: v.variantPriceAdj ?? 0 });
+  for (const r of d.vendors) ins('product_vendor', { product_id: id, company_id: d.company, line_id: r.id, vendor_id: r.vendorId, vendor_item: r.vendorItem, lead_time: r.leadTime, moq: r.moq, price: r.price, ccy: r.ccy, valid_from: r.validFrom, valid_to: r.validTo, priority: r.priority });
+}
+emit(`SELECT setval(pg_get_serial_sequence('product', 'product_id'), (SELECT max(product_id) FROM product));`);
+emit('');
 emit('COMMIT;');
 emit('');
 
 const file = fileURLToPath(new URL('../db/seed.sql', import.meta.url));
 writeFileSync(file, out.join('\n'));
-console.log(`Wrote ${file}: ${USERS.length} users, ${MODULES.length} modules, ${pages} pages, ${records} records, ${LEGAL_ENTITIES.length} companies.`);
+console.log(`Wrote ${file}: ${USERS.length} users, ${MODULES.length} modules, ${pages} pages, ${records} records, ${LEGAL_ENTITIES.length} companies, ${seenProduct.size} products (${products.length} releases).`);

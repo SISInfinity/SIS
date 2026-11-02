@@ -7,6 +7,7 @@ import { NotFoundPage } from './pages/not-found';
 import { RecordPage } from './pages/record-page';
 import { WorkspacePage } from './pages/workspace';
 import { CompanyPage } from './pages/company/company-page';
+import { ReleasedProductsPage } from './pages/released-products/released-products-page';
 import { LoginPage } from './pages/login';
 import { AuthService } from './core/auth.service';
 import { SessionService } from './core/session.service';
@@ -42,6 +43,8 @@ export const routes: Routes = [
       { path: 'm/:moduleId', canActivate: [workspaceGuard], component: WorkspacePage },
       // Company uses a dedicated list-and-details page instead of the generic grid and form.
       { path: 'm/system-administration/companies', component: CompanyPage, title: 'Company | SIS Infinity' },
+      { path: 'm/product-management/released-products', component: ReleasedProductsPage, title: 'Released Products | SIS Infinity' },
+      { path: 'm/product-management/released-products/:recordId', component: ReleasedProductsPage },
       { path: 'm/system-administration/companies/:recordId', component: CompanyPage },
       { path: 'm/:moduleId/:pageId', component: ListPage },
       { path: 'm/:moduleId/:pageId/:recordId', component: RecordPage },

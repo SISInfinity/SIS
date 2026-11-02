@@ -9,6 +9,7 @@ import { PermissionsService } from '../core/permissions.service';
 import { fmtCell } from '../core/format';
 import { ColumnDef, PageDef, PaneAction, RelatedGrid, Row } from '../core/models';
 import { releaseMessage, releaseProducts } from '../core/page-actions';
+import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
@@ -35,6 +36,7 @@ export class RecordPage {
   readonly recordId = input.required<string>();
 
   private data = inject(DataService);
+  private released = inject(ReleasedProductService);
   private router = inject(Router);
   private toast = inject(ToastService);
   private titleSvc = inject(Title);
@@ -234,7 +236,7 @@ export class RecordPage {
       case 'release': {
         const r = this.record();
         if (!r || this.isNew() || !this.canChange()) return;
-        const res = await releaseProducts(this.data, [{ ...r, ...this.form.getRawValue() } as Row]).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
+        const res = await releaseProducts(this.data, [{ ...r, ...this.form.getRawValue() } as Row], 'AE01', this.released).catch((e) => { this.toast.show(e.message, 'danger'); return null; });
         if (!res) return;
         this.toast.show(releaseMessage(res), res.released ? 'success' : 'info',
           res.released ? { label: 'Open', run: () => this.router.navigate(['/m', this.moduleId(), 'released-products']) } : undefined);

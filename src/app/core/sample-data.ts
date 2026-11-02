@@ -1,6 +1,8 @@
 import { ColumnDef, PageDef, Row } from './models';
 import { POOLS } from './pools';
 import { TODAY } from './registry';
+import { sampleProducts } from './product-samples';
+import { listRow } from './product-rules';
 
 /**
  * Sample data, shared by the app's demo mode and the API's database seed so both hold the same records.
@@ -21,6 +23,8 @@ export const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 
 /** Rows for a page, generated deterministically from its column definitions. */
 export function generateRows(moduleId: string, def: PageDef): Row[] {
+  // Released products come from the product model (one row per product and company).
+  if (moduleId === 'product-management' && def.id === 'released-products') return sampleProducts(TODAY).map((d) => listRow(d) as unknown as Row);
   const rng = mulberry32(hash(`${moduleId}/${def.id}`));
   const rows: Row[] = [];
   for (let i = 0; i < def.count; i++) {

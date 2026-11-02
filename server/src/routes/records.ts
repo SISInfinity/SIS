@@ -23,8 +23,8 @@ export function findPage(moduleId: string, pageId: string): { mod: ModuleDef; de
   return { mod, def };
 }
 
-/** Companies are maintained through /api/companies, which keeps the list row and the details together. */
-const MANAGED_ELSEWHERE = new Set(['system-administration/companies']);
+/** Companies and released products have their own APIs, which keep the list row and the details together. */
+const MANAGED_ELSEWHERE = new Map([['system-administration/companies', '/api/companies'], ['product-management/released-products', '/api/released-products']]);
 
 /** The next number for a page, e.g. P-010028. Locks the sequence row so two saves never get the same number. */
 export async function nextNumber(c: Tx, moduleId: string, def: PageDef): Promise<string | null> {
@@ -69,7 +69,8 @@ export function recordRoutes(db: Db) {
   const r = Router();
   const canChange = (role: Parameters<typeof canChangePage>[0], m: string, p: string) => {
     if (!canChangePage(role, m, p)) throw forbidden();
-    if (MANAGED_ELSEWHERE.has(`${m}/${p}`)) throw badRequest('Change companies through /api/companies.');
+    const via = MANAGED_ELSEWHERE.get(`${m}/${p}`);
+    if (via) throw badRequest(`Change these records through ${via}.`);
   };
 
   /** List: ?status=Open&q=text&sort=key&dir=asc|desc&limit=500&offset=0 */
