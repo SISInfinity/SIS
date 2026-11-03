@@ -7,71 +7,34 @@
 
   @if (listMode()) {
     <!-- Product list -->
-    <div class="action-bar" role="toolbar" aria-label="Product list actions">
-      <div class="ab-group">
-        @if (canChange()) { <button type="button" class="ab-btn ab-primary" (click)="create()"><inf-icon name="plus" [size]="16" /><span>New product</span></button> }
-        <button type="button" class="ab-btn" (click)="refresh()" [disabled]="loading()"><inf-icon name="refresh" [size]="16" /><span>Refresh</span></button>
-      </div>
-      <span class="ab-hint muted">Select a product to open it</span>
-      <label class="rp-co-pick" title="Company">
+    <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" (act)="act($event)">
+      <label apEnd class="rp-co-pick" title="Company">
         <inf-icon name="building" [size]="15" />
         <select (change)="setCompany($any($event.target).value)" aria-label="Company">
           @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
         </select>
       </label>
-    </div>
+    </inf-action-pane>
     <div class="card card-flush grid-card rp-grid-card">
       <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />
     </div>
   } @else {
-  <!-- Action bar -->
-  <div class="action-bar" role="toolbar" aria-label="Product actions">
-    <div class="ab-group" role="group" aria-label="Navigate">
+  <!-- Action pane: main commands, then Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup and Options -->
+  <inf-action-pane label="Released product" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" (act)="act($event)">
+    <div apStart class="ap-nav" role="group" aria-label="Navigate">
       <button type="button" class="ab-btn" (click)="backToList()" title="Back to the product list"><inf-icon name="chevron-left" [size]="16" /><span>All products</span></button>
       @if (!isNew() && position().i >= 0) {
         <button type="button" class="ab-btn ab-icon" (click)="step(-1)" [disabled]="position().i === 0" aria-label="Previous product" title="Previous product"><inf-icon name="arrow-up" [size]="16" /></button>
         <span class="ab-pos muted">{{ position().i + 1 }} of {{ position().n }}</span>
         <button type="button" class="ab-btn ab-icon" (click)="step(1)" [disabled]="position().i >= position().n - 1" aria-label="Next product" title="Next product"><inf-icon name="arrow-down" [size]="16" /></button>
       }
+      <span class="ap-sep" aria-hidden="true"></span>
     </div>
-    <div class="ab-sep" aria-hidden="true"></div>
-    <div class="ab-group">
-      @if (canChange()) {
-        <button type="button" class="ab-btn" (click)="create()" [disabled]="editing()"><inf-icon name="plus" [size]="16" /><span>New</span></button>
-        @if (!editing()) {
-          <button type="button" class="ab-btn" (click)="edit()" [disabled]="!draft() || draft()?.lifecycleStatus === 'Archived'" title="Edit (F2)"><inf-icon name="edit" [size]="16" /><span>Edit</span></button>
-        } @else {
-          <button type="button" class="ab-btn ab-primary" (click)="save()" [disabled]="saving()" title="Save (Ctrl+S)"><inf-icon name="save" [size]="16" /><span>{{ saving() ? 'Saving…' : (isNew() ? 'Create' : 'Save') }}</span></button>
-          <button type="button" class="ab-btn" (click)="discard()"><inf-icon name="x" [size]="16" /><span>Discard</span></button>
-        }
-        @if (draft()?.lifecycleStatus === 'Draft' && !isNew() && !draft()?.firstTransactionAt) {
-          <button type="button" class="ab-btn ab-danger" (click)="remove()" [disabled]="editing()"><inf-icon name="trash" [size]="16" /><span>Delete</span></button>
-        }
-      } @else {
-        <span class="ab-locked"><inf-icon name="lock" [size]="15" />View only</span>
-      }
-    </div>
-    @if (canChange() && !editing() && transitions().length) {
-      <div class="ab-sep" aria-hidden="true"></div>
-      <div class="ab-group" role="group" aria-label="Workflow">
-        @for (t of transitions(); track t.action) {
-          <button type="button" class="ab-btn" [class.ab-primary]="t.primary" [class.ab-danger]="t.danger" (click)="openTransition(t.action)"
-            [attr.title]="t.action === 'submit' && complete().pct < 100 ? 'Complete all mandatory fields first' : null">
-            <inf-icon [name]="t.icon" [size]="16" /><span>{{ t.label }}</span>
-          </button>
-        }
-      </div>
-    }
-    @if (canChange() && !editing() && draft() && !isNew() && releaseTargets().length) {
-      <div class="ab-sep" aria-hidden="true"></div>
-      <div class="ab-group"><button type="button" class="ab-btn" (click)="releaseTo.set(releaseTargets()[0].code); releaseOpen.set(true)"><inf-icon name="send" [size]="16" /><span>Release to company</span></button></div>
-    }
-    <span class="ab-hint muted">@if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
-    <button type="button" class="ab-btn ab-icon ab-end" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
+    <button apEnd type="button" class="ab-btn ab-icon ab-end" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
       [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
       <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
     </button>
-  </div>
+  </inf-action-pane>
 
   @if (pending()) {
     <div class="banner tone-warning" role="alert">

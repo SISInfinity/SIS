@@ -59,6 +59,8 @@ export class DataGridComponent {
   readonly loading = input(false);
   readonly noun = input('record');
   readonly initialStatus = input<string>('');
+  /** Starts the grid filtered by this text (e.g. from ?q= in the address). */
+  readonly initialQuery = input<string>('');
   /** Column header menus, filter chips, grouping, totals and freezing. */
   readonly advanced = input(false);
   /** Smaller grid inside a record page: no status bar, fewer rows per page. */
@@ -240,6 +242,7 @@ export class DataGridComponent {
       this.closeMenus();
     });
     effect(() => this.statusFilter.set(this.initialStatus()));
+    effect(() => { const q = this.initialQuery(); if (q) this.query.set(q); });
     effect(() => { if (this.embedded()) this.pageSize.set(10); });
     effect(() => writePref('gridDensity', this.density()));
     // Drop selections that no longer exist after deletes or reloads.

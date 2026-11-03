@@ -43,7 +43,7 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
         @if (!canChange() && !p.actionPane) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
         <div class="card card-flush grid-card">
           <inf-data-grid [gridId]="moduleId() + '/' + pageId()" [columns]="p.columns" [rows]="rows()" [loading]="loading()" [noun]="p.noun"
-            [initialStatus]="status() ?? ''" [advanced]="!!p.advancedGrid" (open)="open($event)" (selectionChange)="selection.set($event)" />
+            [initialStatus]="status() ?? ''" [initialQuery]="q() ?? ''" [advanced]="!!p.advancedGrid" (open)="open($event)" (selectionChange)="selection.set($event)" />
         </div>
       </div>
     } @else {
@@ -56,6 +56,8 @@ export class ListPage {
   readonly pageId = input.required<string>();
   /** Optional status pre-filter from the URL, e.g. ?status=Overdue */
   readonly status = input<string | undefined>();
+  /** Optional text filter from the address (?q=), e.g. a product name when opened from Released Products. */
+  readonly q = input<string | undefined>();
 
   private data = inject(DataService);
   private released = inject(ReleasedProductService);

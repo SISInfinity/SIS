@@ -20,6 +20,8 @@ import { type PendingDoc, ProductError, type ReleasedSummary, ReleasedProductSer
 import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
 import { ColumnDef, Row } from '../../core/models';
 import { DataGridComponent } from '../../shared/data-grid';
+import { ActionPaneComponent, type PaneContext } from '../../shared/action-pane';
+import type { PaneAction, PaneTab } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { WorkbenchService, destinationFor } from '../../core/workbench.service';
@@ -60,6 +62,135 @@ const LIST_COLUMNS: ColumnDef[] = [
   { key: 'modified', label: 'Last changed', type: 'date', gen: D, width: 118, hidden: true },
 ];
 
+/**
+ * Action pane tabs. Commands:
+ *  - run 'section:<id>' / 'grid:<section>:<key>' jump to part of the form (record only)
+ *  - go '<module>/<page>' opens a list; '|product' or '|vendor' filters it by the open product's name or primary vendor
+ *  - run '<command>' for the page's own commands (edit, release, workflow ...)
+ */
+const R = 'record' as const;
+const PANE_TABS: PaneTab[] = [
+  { name: 'Product', groups: [
+    { name: 'Maintain', actions: [
+      { label: 'Edit', icon: 'edit', run: 'edit', on: R, changes: true, needsRecord: true },
+      { label: 'Release to company', icon: 'send', run: 'release', on: R, changes: true, needsRecord: true },
+      { label: 'Delete draft', icon: 'trash', run: 'delete', on: R, changes: true, needsRecord: true, danger: true },
+    ] },
+    { name: 'Details', actions: [
+      { label: 'General', icon: 'file', run: 'section:general', on: R },
+      { label: 'Classification', icon: 'tag', run: 'section:classification', on: R },
+      { label: 'Units & physical', icon: 'ruler', run: 'section:units', on: R },
+      { label: 'Variants', icon: 'grid', run: 'section:variants', on: R },
+    ] },
+    { name: 'Related', actions: [
+      { label: 'Global products', icon: 'boxes', go: 'product-management/products|product' },
+      { label: 'Category assignments', icon: 'tag', go: 'product-management/products-by-category|product' },
+      { label: 'Products report', icon: 'inquiry', go: 'product-management/products-report|product' },
+    ] },
+  ] },
+  { name: 'Purchase', groups: [
+    { name: 'Setup', actions: [
+      { label: 'Procurement settings', icon: 'cart', run: 'section:procurement', on: R },
+      { label: 'Approved vendors', icon: 'people', run: 'grid:procurement:vendors', on: R },
+    ] },
+    { name: 'Orders', actions: [
+      { label: 'Purchase orders', icon: 'cart', go: 'procurement/purchase-orders|vendor' },
+      { label: 'Requisitions', icon: 'file', go: 'procurement/requisitions' },
+      { label: 'Requests for quotation', icon: 'send', go: 'procurement/rfqs' },
+      { label: 'Purchase agreements', icon: 'briefcase', go: 'procurement/agreements|vendor' },
+    ] },
+    { name: 'Vendor', actions: [
+      { label: 'Primary vendor', icon: 'building', go: 'accounts-payable/vendors|vendor' },
+      { label: 'Vendor invoices', icon: 'ledger', go: 'accounts-payable/vendor-invoices|vendor' },
+    ] },
+  ] },
+  { name: 'Sell', groups: [
+    { name: 'Setup', actions: [{ label: 'Sales settings', icon: 'tag', run: 'section:sales', on: R }] },
+    { name: 'Orders', actions: [
+      { label: 'Sales orders', icon: 'trend', go: 'sales-and-distribution/sales-orders' },
+      { label: 'Quotations', icon: 'file', go: 'sales-and-distribution/quotations' },
+      { label: 'Deliveries', icon: 'truck', go: 'sales-and-distribution/deliveries' },
+      { label: 'Returns', icon: 'refresh', go: 'sales-and-distribution/returns' },
+    ] },
+    { name: 'Channels', actions: [
+      { label: 'Online orders', icon: 'portal', go: 'retail-and-commerce/online-orders' },
+      { label: 'Promotions', icon: 'percent', go: 'retail-and-commerce/promotions' },
+    ] },
+  ] },
+  { name: 'Inventory', groups: [
+    { name: 'Setup', actions: [{ label: 'Inventory settings', icon: 'warehouse', run: 'section:inventory', on: R }] },
+    { name: 'Stock', actions: [
+      { label: 'On-hand', icon: 'boxes', go: 'inventory-management/on-hand|product' },
+      { label: 'Movements', icon: 'history', go: 'inventory-management/movements|product' },
+      { label: 'Transfer orders', icon: 'truck', go: 'inventory-management/transfer-orders' },
+      { label: 'Counts', icon: 'log', go: 'inventory-management/counts' },
+    ] },
+    { name: 'Warehouse and quality', actions: [
+      { label: 'Warehouse work', icon: 'warehouse', go: 'warehouse-management/warehouse-work' },
+      { label: 'Quality orders', icon: 'badge', go: 'quality-control/quality-orders|product' },
+    ] },
+  ] },
+  { name: 'Manufacturing', groups: [
+    { name: 'Setup', actions: [{ label: 'Manufacturing settings', icon: 'factory', run: 'section:manufacturing', on: R }] },
+    { name: 'Engineer', actions: [
+      { label: 'Bills of materials', icon: 'layers', go: 'product-management/bom-mapping|product' },
+      { label: 'Product operations', icon: 'mapping', go: 'product-management/product-operations|product' },
+      { label: 'Routes', icon: 'endpoint', go: 'production-control/routes|product' },
+    ] },
+    { name: 'Production', actions: [
+      { label: 'Production orders', icon: 'factory', go: 'production-control/production-orders|product' },
+      { label: 'Work centers', icon: 'settings', go: 'production-control/work-centers' },
+    ] },
+  ] },
+  { name: 'Plan', groups: [
+    { name: 'Setup', actions: [{ label: 'Costing & planning', icon: 'sliders', run: 'section:costing', on: R }] },
+    { name: 'Supply', actions: [
+      { label: 'Production orders', icon: 'factory', go: 'production-control/production-orders|product' },
+      { label: 'Requisitions', icon: 'file', go: 'procurement/requisitions' },
+      { label: 'Transfer orders', icon: 'truck', go: 'inventory-management/transfer-orders' },
+    ] },
+    { name: 'Stock', actions: [{ label: 'On-hand', icon: 'boxes', go: 'inventory-management/on-hand|product' }] },
+  ] },
+  { name: 'General', groups: [
+    { name: 'Lifecycle', actions: [] },
+    { name: 'Data', actions: [
+      { label: 'Missing fields', icon: 'alert', run: 'missing', on: R },
+      { label: 'Lifecycle & workflow', icon: 'history', run: 'section:lifecycle', on: R },
+      { label: 'Attachments', icon: 'upload', run: 'grid:lifecycle:docs', on: R },
+    ] },
+  ] },
+  { name: 'Setup', groups: [
+    { name: 'Product', actions: [
+      { label: 'Categories', icon: 'tag', go: 'product-management/categories' },
+      { label: 'Category hierarchies', icon: 'hierarchy', go: 'product-management/category-hierarchies' },
+      { label: 'Lifecycle states', icon: 'refresh', go: 'product-management/lifecycle-states' },
+      { label: 'Relationship types', icon: 'endpoint', go: 'product-management/relationship-types' },
+    ] },
+    { name: 'Units and dimensions', actions: [
+      { label: 'Units', icon: 'ruler', go: 'product-management/units' },
+      { label: 'Unit mapping', icon: 'mapping', go: 'product-management/unit-mapping' },
+      { label: 'Storage dimensions', icon: 'warehouse', go: 'product-management/storage-dimensions' },
+      { label: 'Tracking dimensions', icon: 'badge', go: 'product-management/tracking-dimensions' },
+    ] },
+    { name: 'Parameters', actions: [
+      { label: 'Configuration', icon: 'sliders', go: 'product-management/pim-parameters' },
+      { label: 'Authorization process', icon: 'shield', go: 'product-management/authorization-process' },
+    ] },
+  ] },
+  { name: 'Options', groups: [
+    { name: 'Page', actions: [
+      { label: 'Refresh', icon: 'refresh', run: 'refresh' },
+      { label: 'Expand all', icon: 'expand-all', run: 'expand', on: R },
+      { label: 'Collapse all', icon: 'collapse-all', run: 'collapse', on: R },
+    ] },
+    { name: 'Share', actions: [
+      { label: 'Copy link', icon: 'endpoint', run: 'copy-link', on: R },
+      { label: 'Print', icon: 'file', run: 'print', on: R },
+    ] },
+    { name: 'Record', actions: [{ label: 'Audit details', icon: 'history', run: 'grid:lifecycle:createdAt', on: R }] },
+  ] },
+];
+
 interface DialogState { action: Action; label: string; reason: string; effectiveDate: string; replacedById: number | null; needsReason: boolean; busy: boolean; error: string }
 
 /**
@@ -68,7 +199,7 @@ interface DialogState { action: Action; label: string; reason: string; effective
  */
 @Component({
   selector: 'inf-released-products-page',
-  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent, DataGridComponent],
+  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent, DataGridComponent, ActionPaneComponent],
   templateUrl: './released-products-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -291,6 +422,79 @@ export class ReleasedProductsPage {
     this.company.set(code);
     this.router.navigate(['/m', MOD, PAGE, `${code}-${d.productCode}`]);
   }
+  /* ---------------- action pane ---------------- */
+  /** Tabs, with the workflow steps that apply right now under General > Lifecycle. */
+  protected paneTabs = computed<PaneTab[]>(() => {
+    const steps: PaneAction[] = this.transitions().map((t) => ({ label: t.label, icon: t.icon, run: `wf:${t.action}`, on: R, changes: true, needsRecord: true, danger: t.danger }));
+    const d = this.draft();
+    if (d?.scheduledStatus) steps.push({ label: 'Cancel scheduled change', icon: 'x', run: 'cancel-schedule', on: R, changes: true, needsRecord: true });
+    return PANE_TABS.map((t) => t.name !== 'General' ? t : { ...t, groups: t.groups.map((g) => g.name === 'Lifecycle' ? { ...g, actions: steps } : g) });
+  });
+  /** Always-visible commands. */
+  protected paneQuick = computed<PaneAction[]>(() => {
+    if (this.listMode()) return [
+      { label: 'New product', icon: 'plus', run: 'new', changes: true, primary: true },
+      { label: 'Refresh', icon: 'refresh', run: 'refresh' },
+    ];
+    const d = this.draft();
+    if (this.editing()) return [
+      { label: this.saving() ? 'Saving…' : this.isNew() ? 'Create' : 'Save', icon: 'save', run: 'save', primary: true, changes: true },
+      { label: 'Discard', icon: 'x', run: 'discard', changes: true },
+    ];
+    const out: PaneAction[] = [
+      { label: 'New', icon: 'plus', run: 'new', changes: true },
+      { label: 'Edit', icon: 'edit', run: 'edit', changes: true, needsRecord: true },
+    ];
+    if (d?.lifecycleStatus === 'Draft' && !d.firstTransactionAt) out.push({ label: 'Delete', icon: 'trash', run: 'delete', changes: true, needsRecord: true, danger: true });
+    const next = this.transitions().find((t) => t.primary);
+    if (next) out.push({ label: next.label, icon: next.icon, run: `wf:${next.action}`, changes: true, needsRecord: true, primary: true });
+    return out;
+  });
+  protected paneContext = computed<PaneContext>(() => ({
+    mode: this.listMode() ? 'list' : 'record', records: this.draft() && !this.isNew() ? 1 : 0, canChange: this.canChange(), busy: this.saving(),
+  }));
+
+  /** Runs a command from the action pane. */
+  act(a: PaneAction) {
+    const d = this.draft();
+    if (a.go) {
+      const [path, filter] = a.go.split('|');
+      const [mod, page] = path.split('/');
+      const q = d && !this.listMode() ? (filter === 'product' ? d.productName : filter === 'vendor' ? lookup(d.primaryVendorId)?.name ?? '' : '') : '';
+      if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+      this.router.navigate(['/m', mod, page], q ? { queryParams: { q } } : {});
+      return;
+    }
+    const run = a.run ?? '';
+    if (run.startsWith('section:')) { this.goTo(run.slice(8) as SectionId); return; }
+    if (run.startsWith('grid:')) { const [, sec, key] = run.split(':'); this.goTo(sec as SectionId, key); return; }
+    if (run.startsWith('wf:')) { this.openTransition(run.slice(3) as Action); return; }
+    switch (run) {
+      case 'new': this.create(); break;
+      case 'edit': this.edit(); break;
+      case 'save': this.save(); break;
+      case 'discard': this.discard(); break;
+      case 'delete': this.remove(); break;
+      case 'refresh': this.refresh(); if (d && !this.isNew() && !this.editing()) this.select(this.company(), d.productCode); break;
+      case 'release':
+        if (!this.releaseTargets().length) { this.toast.show('This product is already released to every company.', 'info'); break; }
+        this.releaseTo.set(this.releaseTargets()[0].code); this.releaseOpen.set(true); break;
+      case 'cancel-schedule': this.cancelSchedule(); break;
+      case 'missing':
+        if (this.complete().missing.length) this.goToMissing(); else this.toast.show('All mandatory fields are filled in.', 'success');
+        break;
+      case 'expand': this.open.set(new Set(this.visibleSections().map((x) => x.id))); break;
+      case 'collapse': this.open.set(new Set()); break;
+      case 'copy-link':
+        navigator.clipboard?.writeText(location.href).then(() => this.toast.show('Link copied.'), () => this.toast.show(location.href, 'info'));
+        break;
+      case 'print':
+        this.open.set(new Set(this.visibleSections().map((x) => x.id)));
+        setTimeout(() => window.print(), 150);
+        break;
+    }
+  }
+
   /** Back to the product list. */
   backToList() {
     if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }

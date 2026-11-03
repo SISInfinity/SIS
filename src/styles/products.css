@@ -226,3 +226,8 @@ button.co-chip:not(:disabled) { cursor: pointer; }
 button.co-chip:not(:disabled):hover { border-color: var(--accent); color: var(--text); }
 @media (max-width: 640px) { .rp-co-pick { margin-left: auto; } .rp-co-pick select { max-width: 170px; } }
 button.co-chip.on:disabled { opacity: 1; cursor: default; }
+
+/* Record navigation inside the action pane */
+.ap-nav { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.ap-bar > .ab-end, .ap-bar > .rp-co-pick { margin-left: auto; }
+.ap-bar > .rp-co-pick, .ap-bar > .ab-end { flex: none; }

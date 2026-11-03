@@ -23,6 +23,7 @@ export interface PaneContext {
   template: `
     <div class="ap" [class.folded]="!showRibbon()">
       <div class="ap-bar">
+        <ng-content select="[apStart]" />
         <div class="ap-quick" role="toolbar" [attr.aria-label]="label() + ' commands'">
           @for (a of visibleQuick(); track a.label) {
             <button type="button" class="ab-btn" [class.ab-primary]="a.primary" [class.ab-danger]="a.danger" [disabled]="!enabled(a)"
@@ -45,6 +46,7 @@ export interface PaneContext {
               (keydown.escape)="query.set('')" />
           </label>
         }
+        <ng-content select="[apEnd]" />
       </div>
 
       @if (showRibbon()) {
