@@ -219,7 +219,7 @@
 <div class="grid-footer">
   <span class="muted">{{ rangeLabel() }}</span>
   @if (!embedded()) {
-    <span class="kbd-hint muted"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span><span><kbd>Space</kbd> Select</span><span><kbd>Enter</kbd> Open</span></span>
+    <span class="kbd-hint muted"><span><kbd>↑</kbd><kbd>↓</kbd> Move</span>@if (selectable()) {<span><kbd>Space</kbd> Select</span>}<span><kbd>Enter</kbd> Open</span></span>
   }
   <div class="pager">
     @if (!embedded()) {

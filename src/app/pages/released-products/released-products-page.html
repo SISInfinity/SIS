@@ -1,24 +1,9 @@
 <div class="page page-company page-released">
-  <inf-page-header [crumbs]="crumbs()" [title]="listMode() ? 'Released Products' : isNew() ? 'New released product' : (draft()?.productName || 'Released Products')" [favorite]="dest()">
-    <ng-container titleExtra>
-      @if (listMode()) { <span class="page-count">{{ loading() ? '' : rows().length + ' product' + (rows().length === 1 ? '' : 's') + ' in ' + company() }}</span> }
-      @else if (draft(); as d) {
-        @if (!isNew()) { <span class="record-code">{{ d.productCode }}</span> <inf-status [value]="d.lifecycleStatus" /> }
-        @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
-        @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
-      }
-    </ng-container>
-  </inf-page-header>
-
-  <!-- Company context -->
-  <div class="rp-context card">
-    <label class="rp-ctx"><span>Company</span>
-      <select (change)="setCompany($any($event.target).value)" aria-label="Company">
-        @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
-      </select>
-    </label>
-    <p class="rp-ctx-note muted"><inf-icon name="info" [size]="13" />Base details are shared by every company. Fields marked <span class="co-badge">{{ company() }}</span> (price, tax, stock, sales and purchasing) belong to {{ company() }} only.</p>
-  </div>
+  @if (listMode()) {
+    <inf-page-header [crumbs]="crumbs()" title="Released Products" [favorite]="dest()">
+      <ng-container titleExtra><span class="page-count">{{ loading() ? '' : rows().length + ' product' + (rows().length === 1 ? '' : 's') + ' in ' + company() }}</span></ng-container>
+    </inf-page-header>
+  }
 
   @if (listMode()) {
     <!-- Product list -->
@@ -28,6 +13,12 @@
         <button type="button" class="ab-btn" (click)="refresh()" [disabled]="loading()"><inf-icon name="refresh" [size]="16" /><span>Refresh</span></button>
       </div>
       <span class="ab-hint muted">Select a product to open it</span>
+      <label class="rp-co-pick" title="Company">
+        <inf-icon name="building" [size]="15" />
+        <select (change)="setCompany($any($event.target).value)" aria-label="Company">
+          @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
+        </select>
+      </label>
     </div>
     <div class="card card-flush grid-card rp-grid-card">
       <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />
@@ -106,15 +97,21 @@
             <div class="rp-sum-title">
               <span class="mono rp-code">{{ isNew() ? (nextNumber() || 'Number on save') : d.productCode }}</span>
               <strong>{{ d.productName || 'Unnamed product' }}</strong>
+              @if (!isNew()) { <inf-status [value]="d.lifecycleStatus" /> }
+              @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
+              @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
             </div>
             <div class="rp-tags">
               @if (d.itemCategoryCode) { <span class="chip">{{ d.itemCategoryCode }} · {{ categoryName(d.itemCategoryCode) }}</span> }
-              <span class="chip">{{ d.productType }}{{ d.productSubtype === 'Product master' ? ' · Product master' : '' }}</span>
+              <span class="chip">{{ d.productType }}{{ d.isVariantMaster ? ' · Variants' : '' }}</span>
               <span class="chip">Version {{ d.versionNo }}</span>
               @if (d.firstTransactionAt) { <span class="chip chip-lock" title="Product number, base UoM, tracking and valuation are locked"><inf-icon name="lock" [size]="11" />Has stock transactions</span> }
             </div>
             <div class="rp-released"><span class="muted">Released to</span>
-              @for (c of d.releasedTo; track c) { <span class="chip co-chip" [class.on]="c === d.company" [attr.title]="companyName(c)">{{ c }}</span> }
+              @for (c of d.releasedTo; track c) {
+                <button type="button" class="chip co-chip" [class.on]="c === d.company" [attr.aria-pressed]="c === d.company" [disabled]="c === d.company || isNew()"
+                  [attr.title]="c === d.company ? companyName(c) + ' (showing)' : 'Show ' + companyName(c) + '\'s values'" (click)="openCompany(c)">{{ c }}</button>
+              }
             </div>
             <p class="rp-allowed"><inf-icon name="info" [size]="13" /><span><b>{{ d.lifecycleStatus }}:</b> {{ allowedTx() }}</span></p>
           </div>

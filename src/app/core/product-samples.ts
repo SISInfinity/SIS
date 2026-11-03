@@ -90,7 +90,7 @@ const S: Sample[] = [
     uom: 'EA', net: 0.15, gross: 0.18, dims: [30, 25, 2], price: 18, cost: 7.2, vendor: 'V-1007', attrs: { standard: 'EN ISO 20471', size: 'M' },
     tags: 'vest, hi-vis, workwear', desc: 'High-visibility vest, class 2, with ID pocket.', make: { bom: 'BOM-000106', route: 'RT-000205', lead: 5 },
     extra: (d) => {
-      d.productSubtype = 'Product master'; d.variantTech = 'Predefined'; d.variantDimGroupId = id(VARIANT_DIM_GROUPS, 'SIZE-COLOR');
+      d.isVariantMaster = true; d.variantTech = 'Predefined'; d.variantDimGroupId = id(VARIANT_DIM_GROUPS, 'SIZE-COLOR');
       d.variantNameRule = '{Name} - {Color} - {Size}'; d.salesChannels = ['B2B', 'POS'];
       const allowed: [VariantDimension, string[]][] = [['Size', ['M', 'L', 'XL']], ['Color', ['YEL', 'ORG']]];
       for (const [dim, vals] of allowed) for (const [code] of DIMENSION_VALUES[dim]) d.dimValues.push({ id: `dv-${dim}-${code}`, dimension: dim, value: code, allowed: vals.includes(code) });

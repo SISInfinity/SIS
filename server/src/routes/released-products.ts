@@ -22,7 +22,7 @@ function fromBody(body: unknown, base: ReleasedProduct): ReleasedProduct {
   const d = structuredClone(base) as unknown as Record<string, unknown>;
   for (const k of Object.keys(base)) {
     if (['company', 'releasedTo', 'productId', 'productCode', 'createdBy', 'createdAt', 'modifiedBy', 'modifiedAt', 'imageRef', '_version', 'firstTransactionAt', 'versionNo',
-      'lifecycleStatus', 'statusEffDate', 'scheduledStatus', 'scheduledOn', 'submittedBy', 'completenessPct', 'isVariantMaster', 'attributeSetId',
+      'lifecycleStatus', 'statusEffDate', 'scheduledStatus', 'scheduledOn', 'submittedBy', 'completenessPct', 'attributeSetId',
       'abcClass', 'avgCost', 'lastPurchCost'].includes(k)) continue; // system values
     const v = src[k];
     if (v === undefined) continue;
@@ -128,7 +128,7 @@ export function releasedProductRoutes(db: Db) {
               p.lifecycle_status AS status, p.completeness_pct::float AS completeness, p.scheduled_status AS "scheduledStatus",
               CASE WHEN pc.is_sellable THEN pc.base_sales_price::float END AS price, pc.sales_currency AS currency,
               EXISTS (SELECT 1 FROM product_image i WHERE i.product_id = p.product_id) AS "hasImage", p.row_version AS "imageVersion",
-              p.brand_id AS "brandId", p.category_id AS "categoryId", coalesce(p.primary_gtin, '') AS gtin, p.product_subtype AS subtype,
+              p.brand_id AS "brandId", p.category_id AS "categoryId", coalesce(p.primary_gtin, '') AS gtin, p.is_variant_master AS "variantMaster",
               CASE WHEN pc.is_purchasable THEN pc.std_purch_price::float END AS "purchPrice", pc.purch_currency AS "purchCurrency",
               pc.primary_vendor_id AS "vendorId", pc.is_stocked AS stocked, p.modified_at AS "modifiedAt",
               (SELECT array_agg(x.company_id ORDER BY x.company_id) FROM product_company x WHERE x.product_id = p.product_id) AS "releasedTo"
@@ -162,7 +162,7 @@ export function releasedProductRoutes(db: Db) {
     applyCategoryDefaults(base);
     const d = fromBody(req.body, base);
     d.lifecycleStatus = 'Draft'; d.versionNo = 1; d.firstTransactionAt = ''; d.submittedBy = '';
-    if (!ITEM_CATEGORY_MAP.has(d.itemCategoryCode)) throw badRequest('Choose the Item Category.', { fields: { itemCategoryCode: 'Item Category is required.' } });
+    if (!ITEM_CATEGORY_MAP.has(d.itemCategoryCode)) throw badRequest('Choose the Category.', { fields: { itemCategoryCode: 'Category is required.' } });
     const out = await run(async (c) => {
       const { rows } = await c.query<{ last_number: number }>('SELECT last_number FROM item_category WHERE code = $1', [d.itemCategoryCode]);
       d.productCode = formatNumber(d.itemCategoryCode, rows[0].last_number + 1);

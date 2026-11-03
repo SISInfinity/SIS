@@ -55,7 +55,7 @@ export interface DocRow {
 export interface ReleasedProduct {
   /* 1. General (Global) */
   productId: number | null; productCode: string; productName: string; searchName: string; longDescription: string;
-  productType: string; productSubtype: string; itemCategoryCode: string; brandId: number | null; manufacturerId: number | null;
+  productType: string; itemCategoryCode: string; brandId: number | null; manufacturerId: number | null;
   mfrPartNo: string; primaryGtin: string; legacyCode: string; imageRef: string; ownerCompanyId: string;
   /* 2. Classification */
   categoryId: number | null; procCategoryId: number | null; salesCategoryId: number | null; attributeSetId: number | null;
@@ -170,12 +170,11 @@ export const PACK_LEVELS = ['Each', 'Inner', 'Case', 'Pallet'];
 export const FIELDS: FieldDef[] = [
   /* 1. General */
   F('general', 'Identification', 'Global', 'productId', 'product_id', 'Product ID', 'hidden', 'bigint', { def: 'Auto (identity)', rule: 'Surrogate key, never shown or re-used' }),
-  F('general', 'Identification', 'Global', 'productCode', 'product_code', 'Product Number', 'code', 'varchar(40)', { max: 40, def: 'Number sequence per Item Category', rule: 'Unique, uppercase, no spaces; locked after first transaction' }),
+  F('general', 'Identification', 'Global', 'productCode', 'product_code', 'Product Number', 'code', 'varchar(40)', { max: 40, def: 'Number sequence per Category', rule: 'Unique, uppercase, no spaces; locked after first transaction' }),
   F('general', 'Identification', 'Global', 'productName', 'product_name', 'Product Name', 'text', 'varchar(120)', { max: 120, rule: 'Translatable; duplicate-name warning' }),
   F('general', 'Identification', 'Global', 'searchName', 'search_name', 'Search Name', 'text', 'varchar(40)', { max: 40, def: 'Derived from name', rule: 'Used in lookups and POS' }),
   F('general', 'Identification', 'Global', 'productType', 'product_type', 'Product Type', 'select', 'varchar(10)', { max: 10, options: ['Item', 'Service'], def: 'Item | Service', rule: 'Service = non-stock; drives which tabs appear' }),
-  F('general', 'Identification', 'Global', 'productSubtype', 'product_subtype', 'Product Subtype', 'select', 'varchar(15)', { max: 15, options: ['Product', 'Product master'], def: 'Product | Product master', rule: 'Product master enables variants' }),
-  F('general', 'Identification', 'Global', 'itemCategoryCode', 'item_category_code', 'Item Category', 'select', 'varchar(10)', { max: 10, list: 'itemCategory', def: 'RM, SFG, FG, TRD, CONS, SPARE, PKG, SRV, KIT', rule: 'Drives template, number range, default posting group' }),
+  F('general', 'Identification', 'Global', 'itemCategoryCode', 'item_category_code', 'Category', 'select', 'varchar(10)', { max: 10, list: 'itemCategory', def: 'RM, SFG, FG, TRD, CONS, SPARE, PKG, SRV, KIT', rule: 'Drives template, number range, default posting group' }),
   F('general', 'Description', 'Global', 'longDescription', 'long_description', 'Long Description', 'rich', 'varchar(4000)', { max: 4000, rule: 'Translatable; printed on spec sheets' }),
   F('general', 'Manufacturer and codes', 'Global', 'brandId', 'brand_id', 'Brand', 'lookup', 'bigint', { list: 'brand', def: 'Brand master' }),
   F('general', 'Manufacturer and codes', 'Global', 'manufacturerId', 'manufacturer_id', 'Manufacturer', 'lookup', 'bigint', { list: 'party', def: 'Party master', rule: 'Required if Manufacturer Part No entered' }),
@@ -214,7 +213,7 @@ export const FIELDS: FieldDef[] = [
   F('units', 'Storage temperature', 'Global', 'tempMax', 'temp_max', 'Storage Temperature Max', 'decimal', 'numeric(5,2)', { max: 5, scale: 2, unit: '°C', min: -100, maxValue: 200, rule: 'Min ≤ Max; °C' }),
 
   /* 4. Variants */
-  F('variants', 'Variant setup', 'Global', 'isVariantMaster', 'is_variant_master', 'Variant Enabled', 'readonly', 'boolean', { def: 'False', rule: 'True only when Subtype = Product Master' }),
+  F('variants', 'Variant setup', 'Global', 'isVariantMaster', 'is_variant_master', 'Variant Enabled', 'check', 'boolean', { def: 'False', rule: 'Turn on for a product master with variants (size, color ...)' }),
   F('variants', 'Variant setup', 'Global', 'variantTech', 'variant_tech', 'Variant Technology', 'select', 'varchar(15)', { max: 15, options: VARIANT_TECH, def: 'Predefined | Dimension-based | Rule-based', rule: 'Predefined for fashion/size; Rule-based for configure-to-order' }),
   F('variants', 'Variant setup', 'Global', 'variantDimGroupId', 'variant_dim_group_id', 'Variant Dimension Group', 'select', 'bigint', { list: 'variantDimGroup', def: 'Size, Color, Style, Config, Version', rule: 'Max 4 active dimensions recommended' }),
   F('variants', 'Variant setup', 'Global', 'variantNameRule', 'variant_name_rule', 'Variant Naming Rule', 'text', 'varchar(200)', { max: 200, def: '{Name} - {Color} - {Size}', rule: 'Token validation' }),
@@ -284,7 +283,7 @@ export const FIELDS: FieldDef[] = [
 
   /* 9. Costing & Planning */
   F('costing', 'Valuation', 'Company', 'valuationMethod', 'valuation_method', 'Inventory Valuation Method', 'select', 'varchar(15)', { max: 15, options: VALUATION, def: 'Standard | Moving Average | FIFO | Weighted Avg', rule: 'IFRS (UAE): LIFO not allowed; locked after transactions' }),
-  F('costing', 'Valuation', 'Company', 'postingGroupId', 'posting_group_id', 'Posting Group / Valuation Class', 'select', 'bigint', { list: 'postingGroup', def: 'Per Item Category', rule: 'Determines Inventory/COGS/Revenue GL' }),
+  F('costing', 'Valuation', 'Company', 'postingGroupId', 'posting_group_id', 'Posting Group / Valuation Class', 'select', 'bigint', { list: 'postingGroup', def: 'Per Category', rule: 'Determines Inventory/COGS/Revenue GL' }),
   F('costing', 'Valuation', 'Company', 'costGroupId', 'cost_group_id', 'Costing Group / Overhead', 'lookup', 'bigint', { list: 'costGroup', rule: 'For roll-up and overhead absorption' }),
   F('costing', 'Valuation', 'Company', 'profitCenterId', 'profit_center_id', 'Profit Center', 'lookup', 'bigint', { list: 'profitCenter' }),
   F('costing', 'Costs', 'Company', 'standardCost', 'standard_cost', 'Standard Cost', 'currency', 'numeric(19,6)', { max: 19, scale: 6, min: 0, rule: 'Required if Standard; changes only via cost roll-up' }),
@@ -424,7 +423,7 @@ function companyOps(service: boolean) {
 export function blankProduct(company: string, today: Date, owner = company): ReleasedProduct {
   const c = companyFacts(company);
   const d: ReleasedProduct = {
-    productId: null, productCode: '', productName: '', searchName: '', longDescription: '', productType: 'Item', productSubtype: 'Product',
+    productId: null, productCode: '', productName: '', searchName: '', longDescription: '', productType: 'Item',
     itemCategoryCode: '', brandId: null, manufacturerId: null, mfrPartNo: '', primaryGtin: '', legacyCode: '', imageRef: '', ownerCompanyId: owner,
     categoryId: null, procCategoryId: null, salesCategoryId: null, attributeSetId: null, attributes: {}, hsCode: '', originCountry: '',
     isHazardous: false, unNumber: '', certs: [], tags: '',

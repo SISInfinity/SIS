@@ -120,7 +120,7 @@ export function gridShown(key: string, d: ReleasedProduct): boolean {
 export function required(key: string, d: ReleasedProduct): boolean {
   if (!shown(key, d)) return false;
   switch (key) {
-    case 'productName': case 'productType': case 'productSubtype': case 'itemCategoryCode': case 'ownerCompanyId': case 'baseUom': case 'categoryId': case 'effFrom':
+    case 'productName': case 'productType': case 'itemCategoryCode': case 'ownerCompanyId': case 'baseUom': case 'categoryId': case 'effFrom':
       return true;
     case 'manufacturerId': return !!d.mfrPartNo.trim();
     case 'primaryGtin': return isRetail(d) && !isService(d);
@@ -164,7 +164,7 @@ export function lockReason(key: string, d: ReleasedProduct, role: RuleContext['r
       return moved ? 'Locked after the first stock transaction.' : '';
     case 'itemCategoryCode': return d.productId != null ? 'Fixed once the product number is assigned.' : '';
     case 'productType': return moved ? 'Locked after the first stock transaction.' : '';
-    case 'productSubtype': return d.variants.length ? 'Remove the variants to change the subtype.' : '';
+    case 'isVariantMaster': return d.variants.length ? 'Remove the variants to turn this off.' : '';
     case 'standardCost': return isReleased(d) ? 'Changes only through a cost roll-up once the product is released.' : '';
     case 'allowNegative': return role === 'superadmin' ? '' : 'Only a Super Admin can allow negative stock.';
     case 'revision': return isReleased(d) && companyFacts(d.company).ecm ? 'Changes through an engineering change order (ECO).' : '';
@@ -215,7 +215,7 @@ function checkValue(f: FieldDef, v: unknown, d: ReleasedProduct, ctx: RuleContex
 const lookupByCode = (list: 'hs' | 'dg', code: string) => (list === 'hs' ? HS_CODES : DG_CODES).find((x) => x.code === code);
 
 /** Needed to save at all, even as a draft. Everything else mandatory is needed before Submit. */
-export const CORE_REQUIRED = new Set(['productName', 'productType', 'productSubtype', 'itemCategoryCode', 'ownerCompanyId', 'baseUom']);
+export const CORE_REQUIRED = new Set(['productName', 'productType', 'itemCategoryCode', 'ownerCompanyId', 'baseUom']);
 
 const STATUS_RANK: Record<string, number> = { Active: 3, 'Phase-Out': 2, 'In Review': 1, Draft: 1, Blocked: 0, Obsolete: 0, Archived: 0 };
 
@@ -324,7 +324,6 @@ export function productProblems(d: ReleasedProduct, ctx: RuleContext): Problems 
   });
 
   // 4. Variants
-  if (d.isVariantMaster !== (d.productSubtype === 'Product master')) e['isVariantMaster'] = 'Variant Enabled follows the subtype: only product masters have variants.';
   if (d.isVariantMaster) {
     const dims = dimsOfGroup(d.variantDimGroupId);
     if (dims.length > 4) w['variantDimGroupId'] = 'More than 4 active dimensions makes variants hard to manage.';
@@ -532,9 +531,8 @@ export function applySchedule(d: ReleasedProduct, now: Date): boolean {
 export function cancelSchedule(d: ReleasedProduct) { d.scheduledStatus = ''; d.scheduledOn = ''; }
 
 /* ---------------- Derived values kept in step ---------------- */
-/** Fills values the specification derives: subtype → variant enabled, category → template, search name, volume. */
+/** Fills values the specification derives: category → template, search name, volume. */
 export function normalize(d: ReleasedProduct, uomToBase = (c: string) => UOM_MAP.get(c)?.toBase ?? 0) {
-  d.isVariantMaster = d.productSubtype === 'Product master';
   syncTemplate(d);
   if (!d.searchName.trim() && d.productName.trim()) d.searchName = d.productName.trim().replace(/\s+/g, ' ').slice(0, 40);
   if (!d.volumeOverride) {

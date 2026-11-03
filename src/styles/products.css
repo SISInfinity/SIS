@@ -217,3 +217,12 @@
 .ab-btn.ab-end { margin-left: auto; flex: none; }
 .ab-hint + .ab-btn.ab-end { margin-left: 4px; }
 @media (max-width: 1100px) { .ab-hint + .ab-btn.ab-end { margin-left: auto; } }
+/* Company picker in the list toolbar */
+.rp-co-pick { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; color: var(--text-3); }
+.rp-co-pick select { height: 32px; max-width: 260px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); padding: 0 8px; font-size: var(--fs-sm); }
+.rp-co-pick select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft-2); }
+.rp-sum-title .pill, .rp-sum-title .mode-chip, .rp-sum-title .dirty-flag { align-self: center; }
+button.co-chip:not(:disabled) { cursor: pointer; }
+button.co-chip:not(:disabled):hover { border-color: var(--accent); color: var(--text); }
+@media (max-width: 640px) { .rp-co-pick { margin-left: auto; } .rp-co-pick select { max-width: 170px; } }
+button.co-chip.on:disabled { opacity: 1; cursor: default; }

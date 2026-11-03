@@ -428,7 +428,7 @@ export class DataGridComponent {
       this.scrollActive();
     } else if (e.key === 'Home') { e.preventDefault(); this.active.set(0); this.scrollActive(); }
     else if (e.key === 'End') { e.preventDefault(); this.active.set(n - 1); this.scrollActive(); }
-    else if (e.key === ' ') { e.preventDefault(); this.toggleRow(this.pageRows()[this.active()]); }
+    else if (e.key === ' ' && this.selectable()) { e.preventDefault(); this.toggleRow(this.pageRows()[this.active()]); }
     else if (e.key === 'Enter') { e.preventDefault(); this.open.emit(this.pageRows()[this.active()]); }
     else if (e.key === 'ArrowRight' && e.altKey) { e.preventDefault(); this.setPage(this.page() + 1); }
     else if (e.key === 'ArrowLeft' && e.altKey) { e.preventDefault(); this.setPage(this.page() - 1); }

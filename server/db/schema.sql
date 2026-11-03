@@ -174,7 +174,6 @@ CREATE TABLE product (
   search_name           varchar(40),
   long_description      varchar(4000),
   product_type          varchar(10) NOT NULL CHECK (product_type IN ('Item', 'Service')),
-  product_subtype       varchar(15) NOT NULL DEFAULT 'Product' CHECK (product_subtype IN ('Product', 'Product master')),
   item_category_code    varchar(10) NOT NULL REFERENCES item_category (code),
   brand_id              bigint REFERENCES lookup (id),
   manufacturer_id       bigint REFERENCES lookup (id),

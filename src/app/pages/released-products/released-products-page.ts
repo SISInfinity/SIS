@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
-import { pageTrail } from '../../core/breadcrumb.service';
+import { BreadcrumbService, pageTrail } from '../../core/breadcrumb.service';
 import { fmtDate } from '../../core/format';
 import { PermissionsService } from '../../core/permissions.service';
 import {
@@ -43,7 +43,7 @@ const D = { k: 'derived' } as const;
 const LIST_COLUMNS: ColumnDef[] = [
   { key: 'code', label: 'Product number', type: 'id', gen: D, width: 145 },
   { key: 'name', label: 'Product name', type: 'text', gen: D, width: 230 },
-  { key: 'itemCategory', label: 'Item category', type: 'text', gen: D, width: 150 },
+  { key: 'itemCategory', label: 'Category', type: 'text', gen: D, width: 150 },
   { key: 'type', label: 'Product type', type: 'text', gen: D, width: 120 },
   { key: 'category', label: 'Primary category', type: 'text', gen: D, width: 170 },
   { key: 'brand', label: 'Brand', type: 'text', gen: D, width: 130 },
@@ -110,7 +110,7 @@ export class ReleasedProductsPage {
   /** List rows with names for the lookups, for the grid. */
   protected listRows = computed<Row[]>(() => this.rows().map((r) => ({
     _id: r.code, code: r.code, name: r.name, itemCategory: ITEM_CATEGORY_MAP.get(r.itemCategory)?.name ?? r.itemCategory,
-    type: r.subtype === 'Product master' ? `${r.type} · master` : r.type, category: lookup(r.categoryId)?.name ?? '', brand: lookup(r.brandId)?.name ?? '',
+    type: r.variantMaster ? `${r.type} · variants` : r.type, category: lookup(r.categoryId)?.name ?? '', brand: lookup(r.brandId)?.name ?? '',
     baseUom: r.baseUom, gtin: r.gtin, price: r.price ?? '', currency: r.price != null ? r.currency : '', purchPrice: r.purchPrice ?? '',
     vendor: lookup(r.vendorId)?.name ?? '', stocked: r.stocked, status: r.scheduledStatus ? `${r.status}` : r.status, completeness: r.completeness,
     releasedTo: (r.releasedTo ?? []).join(', '), modified: (r.modifiedAt ?? '').slice(0, 10),
@@ -211,6 +211,9 @@ export class ReleasedProductsPage {
 
   constructor() {
     if (!this.company()) this.company.set(this.defaultCompany);
+    // The details view has no page header, so the breadcrumb is set here.
+    const trail = inject(BreadcrumbService);
+    effect(() => trail.set(this.crumbs()));
     // The company follows the record being opened.
     effect(() => {
       const p = this.parsed();
@@ -279,6 +282,14 @@ export class ReleasedProductsPage {
     const { i, n } = this.position();
     const next = this.rows()[i + delta];
     if (i >= 0 && next && i + delta < n) this.choose(next.code);
+  }
+  /** The same product as released to another company. */
+  openCompany(code: string) {
+    const d = this.draft();
+    if (!d || code === d.company) return;
+    if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+    this.company.set(code);
+    this.router.navigate(['/m', MOD, PAGE, `${code}-${d.productCode}`]);
   }
   /** Back to the product list. */
   backToList() {
@@ -457,7 +468,7 @@ export class ReleasedProductsPage {
       case 'isHazardous': if (!value) d.unNumber = ''; break;
       case 'isCatchWeight': if (!value) d.secondaryUom = ''; break;
       case 'isBatchTracked': if (!value) d.batchSeqId = null; break;
-      case 'productSubtype': if (value !== 'Product master') { d.dimValues = []; d.variantDimGroupId = null; } break;
+      case 'isVariantMaster': if (!value) { d.dimValues = []; d.variantDimGroupId = null; } break;
     }
     this.changed();
   }
@@ -563,7 +574,7 @@ export class ReleasedProductsPage {
     const cat = ITEM_CATEGORY_MAP.get(d.itemCategoryCode)?.name;
     const vendor = lookup(d.primaryVendorId)?.name;
     switch (id) {
-      case 'general': return [cat ?? 'No item category', d.productType, lookup(d.brandId)?.name ?? ''].filter(Boolean);
+      case 'general': return [cat ?? 'No category', d.productType, lookup(d.brandId)?.name ?? ''].filter(Boolean);
       case 'classification': return [lookup(d.categoryId)?.name ?? 'No category', d.hsCode ? `HS ${d.hsCode}` : '', d.isHazardous ? `Hazardous ${d.unNumber}` : ''].filter(Boolean);
       case 'units': return [`Base ${d.baseUom}`, d.netWeight != null ? `${d.netWeight} ${d.weightUom}` : '', d.length != null ? `${d.length}×${d.width}×${d.height} ${d.dimensionUom}` : ''].filter(Boolean);
       case 'variants': return d.isVariantMaster ? [lookup(d.variantDimGroupId)?.name ?? 'No dimension group', `${d.variants.length} variants`] : ['Not a product master'];
