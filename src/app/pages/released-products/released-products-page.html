@@ -75,13 +75,11 @@
       <div class="ab-sep" aria-hidden="true"></div>
       <div class="ab-group"><button type="button" class="ab-btn" (click)="releaseTo.set(releaseTargets()[0].code); releaseOpen.set(true)"><inf-icon name="send" [size]="16" /><span>Release to company</span></button></div>
     }
-    <div class="ab-sep" aria-hidden="true"></div>
-    <div class="ab-group">
-      <button type="button" class="ab-btn" (click)="toggleAll()" [attr.aria-pressed]="allOpen()">
-        <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" /><span>{{ allOpen() ? 'Collapse all' : 'Expand all' }}</span>
-      </button>
-    </div>
     <span class="ab-hint muted">@if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
+    <button type="button" class="ab-btn ab-icon ab-end" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
+      [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
+      <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
+    </button>
   </div>
 
   @if (pending()) {
