@@ -18,6 +18,8 @@ import {
 } from '../../core/product-rules';
 import { type PendingDoc, ProductError, type ReleasedSummary, ReleasedProductService } from '../../core/released-product.service';
 import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
+import { ColumnDef, Row } from '../../core/models';
+import { DataGridComponent } from '../../shared/data-grid';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { WorkbenchService, destinationFor } from '../../core/workbench.service';
@@ -36,6 +38,28 @@ function sectionOfKey(key: string): SectionId {
   return GRIDS.find((g) => g.key === base)?.section ?? 'general';
 }
 
+const D = { k: 'derived' } as const;
+/** Major fields in the product list; the rest can be added from the column chooser. */
+const LIST_COLUMNS: ColumnDef[] = [
+  { key: 'code', label: 'Product number', type: 'id', gen: D, width: 145 },
+  { key: 'name', label: 'Product name', type: 'text', gen: D, width: 230 },
+  { key: 'itemCategory', label: 'Item category', type: 'text', gen: D, width: 150 },
+  { key: 'type', label: 'Product type', type: 'text', gen: D, width: 120 },
+  { key: 'category', label: 'Primary category', type: 'text', gen: D, width: 170 },
+  { key: 'brand', label: 'Brand', type: 'text', gen: D, width: 130 },
+  { key: 'baseUom', label: 'Base UoM', type: 'text', gen: D, width: 90 },
+  { key: 'gtin', label: 'Primary GTIN', type: 'text', gen: D, width: 140 },
+  { key: 'price', label: 'Sales price', type: 'money', gen: D, width: 120 },
+  { key: 'currency', label: 'Currency', type: 'text', gen: D, width: 84 },
+  { key: 'purchPrice', label: 'Purchase price', type: 'money', gen: D, width: 130, hidden: true },
+  { key: 'vendor', label: 'Primary vendor', type: 'text', gen: D, width: 190 },
+  { key: 'stocked', label: 'Stocked', type: 'bool', gen: D, width: 90 },
+  { key: 'status', label: 'Lifecycle status', type: 'status', gen: D, width: 140, options: ['Draft', 'In Review', 'Active', 'Phase-Out', 'Blocked', 'Obsolete', 'Archived'] },
+  { key: 'completeness', label: 'Completeness', type: 'percent', gen: D, width: 120 },
+  { key: 'releasedTo', label: 'Released to', type: 'text', gen: D, width: 150, hidden: true },
+  { key: 'modified', label: 'Last changed', type: 'date', gen: D, width: 118, hidden: true },
+];
+
 interface DialogState { action: Action; label: string; reason: string; effectiveDate: string; replacedById: number | null; needsReason: boolean; busy: boolean; error: string }
 
 /**
@@ -44,7 +68,7 @@ interface DialogState { action: Action; label: string; reason: string; effective
  */
 @Component({
   selector: 'inf-released-products-page',
-  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent],
+  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent, DataGridComponent],
   templateUrl: './released-products-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -70,7 +94,6 @@ export class ReleasedProductsPage {
   protected readonly currencies = CURRENCIES;
   protected readonly vendors = VENDORS;
   protected readonly uoms = UOMS;
-  protected readonly statusFilters = ['All', 'Draft', 'In Review', 'Active', 'Phase-Out', 'Blocked', 'Obsolete', 'Archived'];
 
   /* ---------------- context ---------------- */
   private defaultCompany = (() => { const m = /\(([A-Z0-9]{2,5})\)/.exec(this.session.user().legalEntity); return m && COMPANIES.some((c) => c.code === m[1]) ? m[1] : 'AE01'; })();
@@ -81,14 +104,20 @@ export class ReleasedProductsPage {
   /* ---------------- list ---------------- */
   protected rows = signal<ReleasedSummary[]>([]);
   protected loading = signal(true);
-  protected filter = signal('');
-  protected statusFilter = signal('All');
-  protected filtered = computed(() => {
-    const q = this.filter().trim().toLowerCase();
-    const st = this.statusFilter();
-    return this.rows().filter((r) => (st === 'All' || r.status === st) && (!q || `${r.code} ${r.name} ${r.itemCategory}`.toLowerCase().includes(q)));
-  });
-  protected selectedCode = computed(() => this.parsed()?.code ?? this.rows()[0]?.code ?? '');
+  /** The product list shows until a product is opened (or a new one started). */
+  protected listMode = computed(() => !this.recordId() && !this.isNew());
+  protected readonly columns = LIST_COLUMNS;
+  /** List rows with names for the lookups, for the grid. */
+  protected listRows = computed<Row[]>(() => this.rows().map((r) => ({
+    _id: r.code, code: r.code, name: r.name, itemCategory: ITEM_CATEGORY_MAP.get(r.itemCategory)?.name ?? r.itemCategory,
+    type: r.subtype === 'Product master' ? `${r.type} · master` : r.type, category: lookup(r.categoryId)?.name ?? '', brand: lookup(r.brandId)?.name ?? '',
+    baseUom: r.baseUom, gtin: r.gtin, price: r.price ?? '', currency: r.price != null ? r.currency : '', purchPrice: r.purchPrice ?? '',
+    vendor: lookup(r.vendorId)?.name ?? '', stocked: r.stocked, status: r.scheduledStatus ? `${r.status}` : r.status, completeness: r.completeness,
+    releasedTo: (r.releasedTo ?? []).join(', '), modified: (r.modifiedAt ?? '').slice(0, 10),
+  }) as unknown as Row));
+  /** Position of the open product in the list, for previous / next. */
+  protected position = computed(() => { const i = this.rows().findIndex((r) => r.code === this.selectedCode()); return { i, n: this.rows().length }; });
+  protected selectedCode = computed(() => this.parsed()?.code ?? '');
   protected refs = signal<ProductRef[]>([]);
 
   /* ---------------- record ---------------- */
@@ -243,13 +272,22 @@ export class ReleasedProductsPage {
     if (this.isNew()) this.isNew.set(false);
     this.router.navigate(['/m', MOD, PAGE, id]);
   }
-  listKey(e: KeyboardEvent) {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    e.preventDefault();
-    const list = this.filtered(); const i = list.findIndex((r) => r.code === this.selectedCode());
-    const next = list[Math.max(0, Math.min(list.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-    if (next) { this.choose(next.code); setTimeout(() => document.getElementById(`rp-${next.code}`)?.focus()); }
+  /** Opens a product from the list. */
+  openRow(r: Row) { this.choose(String(r['code'])); }
+  /** Previous or next product in the list. */
+  step(delta: number) {
+    const { i, n } = this.position();
+    const next = this.rows()[i + delta];
+    if (i >= 0 && next && i + delta < n) this.choose(next.code);
   }
+  /** Back to the product list. */
+  backToList() {
+    if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
+    this.isNew.set(false);
+    this.setRecord(null);
+    this.router.navigate(['/m', MOD, PAGE]);
+  }
+  refresh() { this.loadList(this.company()); this.svc.refs().then((r) => this.refs.set(r), () => undefined); }
 
   /* ---------------- actions ---------------- */
   edit() {
@@ -274,7 +312,7 @@ export class ReleasedProductsPage {
 
   discard() {
     const p = this.pending();
-    if (this.isNew()) { this.isNew.set(false); this.setRecord(null); this.select(this.company(), this.selectedCode()); }
+    if (this.isNew()) { this.isNew.set(false); this.setRecord(null); if (this.selectedCode()) this.select(this.company(), this.selectedCode()); }
     else { this.setRecord(JSON.parse(this.original()) as ReleasedProduct); }
     this.pending.set(null);
     if (p) this.router.navigate(['/m', MOD, PAGE, p]);

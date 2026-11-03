@@ -19,6 +19,8 @@ const PAGE = 'released-products';
 export interface ReleasedSummary {
   code: string; name: string; itemCategory: string; type: string; baseUom: string; status: string; completeness: number;
   scheduledStatus: string | null; price: number | null; currency: string; hasImage: boolean; imageVersion: number;
+  brandId: number | null; categoryId: number | null; gtin: string; subtype: string; purchPrice: number | null; purchCurrency: string;
+  vendorId: number | null; stocked: boolean; modifiedAt: string; releasedTo: string[];
 }
 /** A file chosen in the form, uploaded when the product is saved. */
 export interface PendingDoc { id: string; file: File; docType: string }
@@ -62,6 +64,8 @@ export class ReleasedProductService {
       code: d.productCode, name: d.productName, itemCategory: d.itemCategoryCode, type: d.productType, baseUom: d.baseUom, status: d.lifecycleStatus,
       completeness: d.completenessPct, scheduledStatus: d.scheduledStatus || null, price: d.isSellable ? d.baseSalesPrice : null, currency: d.salesCurrency,
       hasImage: !!d.imageRef, imageVersion: 0,
+      brandId: d.brandId, categoryId: d.categoryId, gtin: d.primaryGtin, subtype: d.productSubtype, purchPrice: d.isPurchasable ? d.stdPurchPrice : null,
+      purchCurrency: d.purchCurrency, vendorId: d.primaryVendorId, stocked: d.isStocked, modifiedAt: d.modifiedAt, releasedTo: d.releasedTo,
     }));
   }
 

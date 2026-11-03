@@ -106,17 +106,19 @@
 
 <div class="grid-scroll" #body [class.dense]="density() === 'compact'">
   <table class="grid" role="grid" tabindex="0" [class.frozen]="advanced() && frozen()" [attr.aria-rowcount]="filtered().length + 1" [attr.aria-busy]="loading()"
-    (keydown)="onKey($event)" [attr.aria-label]="noun() + ' list'">
+    (keydown)="onKey($event)" [attr.aria-label]="noun() + ' list'" [class.no-check]="!selectable()">
     <colgroup>
-      <col style="width: 44px" />
+      @if (selectable()) { <col style="width: 44px" /> }
       @for (c of visibleCols(); track c.key) { <col [style.width.px]="width(c)" /> }
       <col />
     </colgroup>
     <thead>
       <tr>
-        <th class="col-check">
-          <input type="checkbox" aria-label="Select all on this page" [checked]="allOnPageSelected()" [indeterminate]="someSelected()" (change)="toggleAll()" [disabled]="loading()" />
-        </th>
+        @if (selectable()) {
+          <th class="col-check">
+            <input type="checkbox" aria-label="Select all on this page" [checked]="allOnPageSelected()" [indeterminate]="someSelected()" (change)="toggleAll()" [disabled]="loading()" />
+          </th>
+        }
         @for (c of visibleCols(); track c.key; let first = $first) {
           <th [class.num]="numeric(c.type)" [class.c-first]="first" [attr.aria-sort]="ariaSort(c)" [attr.data-col]="c.key"
             [class.filtered]="filterKeys().has(c.key)" [class.drop-target]="dragKey() && dragKey() !== c.key"
@@ -139,7 +141,7 @@
       @if (loading()) {
         @for (i of skeletonRows; track i) {
           <tr class="skeleton-row" aria-hidden="true">
-            <td class="col-check"><span class="sk sk-box"></span></td>
+            @if (selectable()) { <td class="col-check"><span class="sk sk-box"></span></td> }
             @for (c of visibleCols(); track c.key) { <td><span class="sk" [style.width.%]="40 + ((i * 7 + $index * 13) % 50)"></span></td> }
             <td></td>
           </tr>
@@ -148,7 +150,7 @@
         @for (it of pageItems(); track it.kind === 'row' ? it.row._id : 'g:' + it.key) {
           @if (it.kind === 'group') {
             <tr class="group-row">
-              <td [attr.colspan]="visibleCols().length + 2">
+              <td [attr.colspan]="visibleCols().length + (selectable() ? 2 : 1)">
                 <button type="button" class="group-btn" (click)="toggleGroup(it.key)" [attr.aria-expanded]="!it.collapsed">
                   <inf-icon [name]="it.collapsed ? 'chevron-right' : 'chevron-down'" [size]="14" />
                   <span class="group-label">{{ groupCol()?.label }}: <strong>{{ groupCol()?.type === 'date' && it.key ? fmt(it.label, 'date') : it.label }}</strong></span>
@@ -160,14 +162,16 @@
           } @else {
             @let r = it.row;
             <tr [attr.data-row]="it.ri" [class.active]="it.ri === active()" [class.selected]="selected().has(r._id)" [attr.aria-selected]="selected().has(r._id)"
-              (click)="active.set(it.ri)" (dblclick)="open.emit(r)">
-              <td class="col-check">
-                <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event)" />
-              </td>
+              [class.clickable]="openOnClick()" (click)="active.set(it.ri); openOnClick() && open.emit(r)" (dblclick)="!openOnClick() && open.emit(r)">
+              @if (selectable()) {
+                <td class="col-check">
+                  <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event); $event.stopPropagation()" />
+                </td>
+              }
               @for (c of visibleCols(); track c.key; let first = $first) {
                 <td [class.num]="numeric(c.type)" [class.c-first]="first" [class.neg]="c.type === 'money' && $any(r[c.key]) < 0">
                   @if (first) {
-                    <button type="button" class="cell-link" tabindex="-1" (click)="open.emit(r)">{{ c.type === 'id' || c.type === 'text' ? r[c.key] : fmt(r[c.key], c.type) }}</button>
+                    <button type="button" class="cell-link" tabindex="-1" (click)="$event.stopPropagation(); open.emit(r)">{{ c.type === 'id' || c.type === 'text' ? r[c.key] : fmt(r[c.key], c.type) }}</button>
                   } @else if (c.type === 'status') {
                     <inf-status [value]="r[c.key]" />
                   } @else {
@@ -180,7 +184,7 @@
           }
         } @empty {
           <tr class="empty-row">
-            <td [attr.colspan]="visibleCols().length + 2">
+            <td [attr.colspan]="visibleCols().length + (selectable() ? 2 : 1)">
               <div class="empty">
                 <inf-icon name="search" [size]="22" />
                 @if (query() || statusFilter() || filters().length) {
@@ -198,7 +202,7 @@
     @if (!loading() && hasTotals() && filtered().length) {
       <tfoot>
         <tr>
-          <td class="col-check"></td>
+          @if (selectable()) { <td class="col-check"></td> }
           @for (c of visibleCols(); track c.key; let first = $first) {
             <td [class.num]="numeric(c.type)" [class.c-first]="first">
               @if (first) { <span class="total-label">@if (advanced()) {{{ filtered().length.toLocaleString() }} {{ filtered().length === 1 ? 'record' : 'records' }}} @else {Total}</span> }

@@ -90,7 +90,8 @@ Major changes are pages under these System administration menus: **Company Struc
 | `#/login` | Sign in |
 | `#/` | Home |
 | `#/m/:module` | Module workspace (Accounts payable has none and opens Vendor invoices) |
-| `#/m/product-management/released-products/:company-:code` | Released Products (list and details) |
+| `#/m/product-management/released-products` | Released Products list (click a product to open it) |
+| `#/m/product-management/released-products/:company-:code` | One released product |
 | `#/m/:module/:page` | Entity list, optional `?status=` pre-filter |
 | `#/m/:module/:page/:record` | Record form (`new` creates) |
 
@@ -164,7 +165,7 @@ Matrix Products is not in the menu (`inMenu: false`); it opens from a product's 
 
 ### Released Products
 
-`#/m/product-management/released-products` (or `/AE01-FG-000012` for one product) lists the products released to the chosen company, with a details form in ten sections: General, Classification, Units & Physical, Variants, Inventory, Procurement, Sales, Manufacturing, Costing & Planning, and Lifecycle & Workflow.
+`#/m/product-management/released-products` opens the product list for the chosen company: number, name, item category, type, primary category, brand, base UoM, barcode, sales price, primary vendor, stocked, lifecycle status and completeness (purchase price, released-to companies and last change are in the column chooser), with search, status filters, sorting and CSV export. Click a product to open it (`/AE01-FG-000012`); **All products** goes back and the arrows step through the list. The details form has ten sections: General, Classification, Units & Physical, Variants, Inventory, Procurement, Sales, Manufacturing, Costing & Planning, and Lifecycle & Workflow.
 
 - **One specification drives everything.** `core/product-data.ts` lists every field with its section, data level, database column, type and length, control, default and rule. The page, the API and the database read it, and a test checks every column exists.
 - **Global and company.** The product's base details (identification, description, classification, units and dimensions, variants, shelf life, sales text, engineering revision, lifecycle) are global: one value shared by every company. Price, tax, stock, sales, purchasing, planning, production and costing belong to each company the product is released to. Choose the company at the top; fieldsets with company values carry that company's badge (for example **AE01**).

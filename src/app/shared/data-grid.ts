@@ -63,6 +63,10 @@ export class DataGridComponent {
   readonly advanced = input(false);
   /** Smaller grid inside a record page: no status bar, fewer rows per page. */
   readonly embedded = input(false);
+  /** Open a record with a single click on its row (default: double-click, so a click can select). */
+  readonly openOnClick = input(false);
+  /** Show the row checkboxes for selecting several records. */
+  readonly selectable = input(true);
   readonly open = output<Row>();
   readonly selectionChange = output<string[]>();
 

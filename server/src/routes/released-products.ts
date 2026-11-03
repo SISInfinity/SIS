@@ -127,7 +127,11 @@ export function releasedProductRoutes(db: Db) {
       `SELECT p.product_code AS code, p.product_name AS name, p.item_category_code AS "itemCategory", p.product_type AS type, p.base_uom AS "baseUom",
               p.lifecycle_status AS status, p.completeness_pct::float AS completeness, p.scheduled_status AS "scheduledStatus",
               CASE WHEN pc.is_sellable THEN pc.base_sales_price::float END AS price, pc.sales_currency AS currency,
-              EXISTS (SELECT 1 FROM product_image i WHERE i.product_id = p.product_id) AS "hasImage", p.row_version AS "imageVersion"
+              EXISTS (SELECT 1 FROM product_image i WHERE i.product_id = p.product_id) AS "hasImage", p.row_version AS "imageVersion",
+              p.brand_id AS "brandId", p.category_id AS "categoryId", coalesce(p.primary_gtin, '') AS gtin, p.product_subtype AS subtype,
+              CASE WHEN pc.is_purchasable THEN pc.std_purch_price::float END AS "purchPrice", pc.purch_currency AS "purchCurrency",
+              pc.primary_vendor_id AS "vendorId", pc.is_stocked AS stocked, p.modified_at AS "modifiedAt",
+              (SELECT array_agg(x.company_id ORDER BY x.company_id) FROM product_company x WHERE x.product_id = p.product_id) AS "releasedTo"
        FROM product p JOIN product_company pc ON pc.product_id = p.product_id AND pc.company_id = $1 ORDER BY p.product_code`, [co]);
     res.json({ rows });
   });

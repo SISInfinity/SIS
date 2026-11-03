@@ -396,3 +396,5 @@ input[type='date'] { color-scheme: inherit; }
 @keyframes ai-dot { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .ai-dots i { animation: none; opacity: .6; } }
 .msg-ai.ai-failed { border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+:where(.grid.frozen.no-check) .c-first { left: 0; }
+.grid tr.clickable { cursor: pointer; }

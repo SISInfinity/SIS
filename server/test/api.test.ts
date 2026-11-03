@@ -341,6 +341,10 @@ describe('released products', () => {
     const ae01 = await call('GET', '/api/released-products?company=AE01', { token: admin });
     assert.equal(ae01.status, 200);
     assert.ok(ae01.body.rows.length >= 22);
+    const led = ae01.body.rows.find((x: any) => x.code === 'TRD-000013');
+    assert.deepEqual([led.name, led.baseUom, led.stocked, led.currency], ['LED panel 60x60', 'EA', true, 'AED']);
+    assert.ok(led.gtin && led.brandId && led.categoryId && led.vendorId);
+    assert.deepEqual(led.releasedTo, ['AE01', 'AE02', 'SA01']);
     assert.equal((await call('GET', '/api/released-products?company=SA01', { token: admin })).body.rows.length, 5);
     const d = await get('AE01', 'TRD-000013'); // LED panel
     assert.equal(d.productName, 'LED panel 60x60');

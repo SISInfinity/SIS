@@ -1,7 +1,8 @@
 <div class="page page-company page-released">
-  <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New released product' : (draft()?.productName || 'Released Products')" [favorite]="dest()">
+  <inf-page-header [crumbs]="crumbs()" [title]="listMode() ? 'Released Products' : isNew() ? 'New released product' : (draft()?.productName || 'Released Products')" [favorite]="dest()">
     <ng-container titleExtra>
-      @if (draft(); as d) {
+      @if (listMode()) { <span class="page-count">{{ loading() ? '' : rows().length + ' product' + (rows().length === 1 ? '' : 's') + ' in ' + company() }}</span> }
+      @else if (draft(); as d) {
         @if (!isNew()) { <span class="record-code">{{ d.productCode }}</span> <inf-status [value]="d.lifecycleStatus" /> }
         @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
         @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
@@ -19,8 +20,30 @@
     <p class="rp-ctx-note muted"><inf-icon name="info" [size]="13" />Base details are shared by every company. Fields marked <span class="co-badge">{{ company() }}</span> (price, tax, stock, sales and purchasing) belong to {{ company() }} only.</p>
   </div>
 
+  @if (listMode()) {
+    <!-- Product list -->
+    <div class="action-bar" role="toolbar" aria-label="Product list actions">
+      <div class="ab-group">
+        @if (canChange()) { <button type="button" class="ab-btn ab-primary" (click)="create()"><inf-icon name="plus" [size]="16" /><span>New product</span></button> }
+        <button type="button" class="ab-btn" (click)="refresh()" [disabled]="loading()"><inf-icon name="refresh" [size]="16" /><span>Refresh</span></button>
+      </div>
+      <span class="ab-hint muted">Select a product to open it</span>
+    </div>
+    <div class="card card-flush grid-card rp-grid-card">
+      <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />
+    </div>
+  } @else {
   <!-- Action bar -->
   <div class="action-bar" role="toolbar" aria-label="Product actions">
+    <div class="ab-group" role="group" aria-label="Navigate">
+      <button type="button" class="ab-btn" (click)="backToList()" title="Back to the product list"><inf-icon name="chevron-left" [size]="16" /><span>All products</span></button>
+      @if (!isNew() && position().i >= 0) {
+        <button type="button" class="ab-btn ab-icon" (click)="step(-1)" [disabled]="position().i === 0" aria-label="Previous product" title="Previous product"><inf-icon name="arrow-up" [size]="16" /></button>
+        <span class="ab-pos muted">{{ position().i + 1 }} of {{ position().n }}</span>
+        <button type="button" class="ab-btn ab-icon" (click)="step(1)" [disabled]="position().i >= position().n - 1" aria-label="Next product" title="Next product"><inf-icon name="arrow-down" [size]="16" /></button>
+      }
+    </div>
+    <div class="ab-sep" aria-hidden="true"></div>
     <div class="ab-group">
       @if (canChange()) {
         <button type="button" class="ab-btn" (click)="create()" [disabled]="editing()"><inf-icon name="plus" [size]="16" /><span>New</span></button>
@@ -70,40 +93,7 @@
     </div>
   }
 
-  <div class="co-layout rp-layout">
-    <!-- List -->
-    <aside class="co-list card rp-list" aria-label="Released products">
-      <label class="field-search co-filter">
-        <inf-icon name="filter" [size]="14" />
-        <input type="search" [value]="filter()" (input)="filter.set($any($event.target).value)" placeholder="Filter by number, name or category" aria-label="Filter products" />
-      </label>
-      <select class="rp-status-filter" (change)="statusFilter.set($any($event.target).value)" aria-label="Lifecycle status">
-        @for (s of statusFilters; track s) { <option [value]="s" [selected]="s === statusFilter()">{{ s === 'All' ? 'All statuses' : s }}</option> }
-      </select>
-      <div class="co-items" role="listbox" aria-label="Product list" (keydown)="listKey($event)">
-        @if (loading()) {
-          @for (i of [0, 1, 2, 3, 4, 5, 6]; track i) { <div class="co-item" aria-hidden="true"><span class="sk" style="width: 75%"></span></div> }
-        } @else {
-          @if (isNew()) {
-            <div class="co-item on co-new rp-item"><span class="co-code">New</span><span class="co-text"><span class="co-name">{{ draft()?.productName || 'Unnamed product' }}</span><span class="co-meta">{{ nextNumber() || 'Number assigned on save' }}</span></span></div>
-          }
-          @for (r of filtered(); track r.code) {
-            <button type="button" class="co-item rp-item" role="option" [id]="'rp-' + r.code" [class.on]="r.code === selectedCode() && !isNew()"
-              [attr.aria-selected]="r.code === selectedCode() && !isNew()" [attr.tabindex]="r.code === selectedCode() ? 0 : -1" (click)="choose(r.code)">
-              <span class="co-text">
-                <span class="co-name">{{ r.name }}</span>
-                <span class="co-meta"><span class="mono">{{ r.code }}</span> · {{ categoryName(r.itemCategory) }}</span>
-                <span class="rp-mini" [attr.title]="r.completeness + '% complete'"><span [style.width.%]="r.completeness" [class.full]="r.completeness >= 100"></span></span>
-              </span>
-              <inf-status [value]="r.status" />
-            </button>
-          } @empty {
-            <p class="wb-empty">@if (rows().length) {No products match.} @else {Nothing released to {{ company() }} yet.}</p>
-          }
-        }
-      </div>
-      <div class="co-count muted">{{ filtered().length }} of {{ rows().length }} released to {{ company() }}</div>
-    </aside>
+  <div class="rp-layout">
 
     <!-- Details -->
     <section class="co-detail rp-detail" [class.is-editing]="editing()" aria-label="Product details">
@@ -401,6 +391,8 @@
       }
     </section>
   </div>
+
+  }
 
   <!-- Workflow dialog -->
   @if (dialog(); as s) {
