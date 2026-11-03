@@ -40,11 +40,13 @@ export interface PaneContext {
                 [attr.tabindex]="i === active() ? 0 : -1" (click)="pick(i)">{{ t.name }}</button>
             }
           </div>
+          @if (findable()) {
           <label class="ap-find">
             <inf-icon name="search" [size]="14" />
             <input type="search" placeholder="Find a command" aria-label="Find a command" [value]="query()" (input)="query.set($any($event.target).value)"
               (keydown.escape)="query.set('')" />
           </label>
+          }
         }
         <ng-content select="[apEnd]" />
       </div>
@@ -92,6 +94,8 @@ export class ActionPaneComponent {
   readonly context = input.required<PaneContext>();
   /** Names the pane for assistive technology, e.g. "Products". */
   readonly label = input('Page');
+  /** Shows the Find a command box. */
+  readonly findable = input(true);
   readonly act = output<PaneAction>();
 
   protected active = signal(0);

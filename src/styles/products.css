@@ -231,3 +231,5 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 .ap-nav { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .ap-bar > .ab-end, .ap-bar > .rp-co-pick { margin-left: auto; }
 .ap-bar > .rp-co-pick, .ap-bar > .ab-end { flex: none; }
+/* Without the find box, the end control sits on the right of the tab row */
+.ap-bar > .rp-co-pick, .ap-bar > .ab-end { margin-left: auto; }

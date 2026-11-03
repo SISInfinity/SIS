@@ -7,7 +7,7 @@
 
   @if (listMode()) {
     <!-- Product list -->
-    <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" (act)="act($event)">
+    <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
       <label apEnd class="rp-co-pick" title="Company">
         <inf-icon name="building" [size]="15" />
         <select (change)="setCompany($any($event.target).value)" aria-label="Company">
@@ -20,7 +20,7 @@
     </div>
   } @else {
   <!-- Action pane: main commands, then Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup and Options -->
-  <inf-action-pane label="Released product" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" (act)="act($event)">
+  <inf-action-pane label="Released product" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
     <div apStart class="ap-nav" role="group" aria-label="Navigate">
       <button type="button" class="ab-btn" (click)="backToList()" title="Back to the product list"><inf-icon name="chevron-left" [size]="16" /><span>All products</span></button>
       @if (!isNew() && position().i >= 0) {
