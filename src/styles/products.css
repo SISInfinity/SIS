@@ -257,3 +257,18 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 
 .page-released .rp-summary { margin-bottom: 0; }
 
+
+/* ---- Pinned header (Released Products list and product) ---- */
+/* The pane's host element is what sticks (the inner bar can only stick inside its host) */
+.page-released inf-action-pane { display: block; }
+.page-released.hdr-pinned > inf-action-pane { position: sticky; top: 0; z-index: 8; }
+.page-released.hdr-free .ap { position: relative; }
+/* Unpinned list: the whole page scrolls (the grid no longer scrolls inside itself), so the header scrolls away */
+.page-released.hdr-free .rp-grid-card .grid-scroll { max-height: none; }
+.ab-pin.on { color: var(--accent-ink); background: var(--accent-soft); }
+.ab-pin.on inf-icon { transform: rotate(-30deg); }
+.ab-pin inf-icon { transition: transform var(--t-fast); }
+.ap-bar > .ab-pin { margin-left: auto; flex: none; }
+.ap-bar > .ab-pin + .ab-btn { margin-left: 2px; }
+/* A pinned header floats over content, so it uses the more opaque glass to stay readable */
+.page-released.hdr-pinned > inf-action-pane .ap { background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: var(--glass-hl), 0 10px 24px -14px rgba(16, 32, 64, .35); }

@@ -175,6 +175,8 @@ The summary card shows the product's key values next to its name: base unit, sal
 
 **Header user and company:** the top bar shows a user icon with the current company code (for example `AE01`). Click it for the account menu, which lists every company; picking one switches the working company (remembered per user) and the Released Products list follows it.
 
+**Pinned header.** The pin button at the right of the command bar (also *Options > Pin header*) keeps the header on top while you scroll. The list and the product view each have their own setting, on by default and remembered per user; unpinned, the header scrolls away with the page.
+
 The page header is an action pane with nine tabs: **Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup, Options**. Each tab groups the commands for that area: jumps to its section of the form (Procurement settings, Approved vendors, Inventory settings …), links to the related lists (purchase orders, on-hand, movements, bills of materials, production orders, quality orders …), the lifecycle steps that apply right now (General > Lifecycle), the product setup pages (Setup), and page options (refresh, expand/collapse, copy link, print). Links marked for the product open the list already filtered by the product's name (`?q=`), or by its primary vendor for purchase orders, agreements and vendor invoices. New, Edit, Save/Discard and the next workflow step stay on the left of the pane.
 
 - **One specification drives everything.** `core/product-data.ts` lists every field with its section, data level, database column, type and length, control, default and rule. The page, the API and the database read it, and a test checks every column exists.

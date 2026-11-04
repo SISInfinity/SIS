@@ -339,6 +339,7 @@ export class ReleasedProductsPage {
 
   constructor() {
     if (!this.company()) this.company.set(this.defaultCompany);
+    this.loadPins();
     // Switching company in the header switches the list too.
     effect(() => {
       const co = this.session.companyCode();
@@ -437,7 +438,9 @@ export class ReleasedProductsPage {
     const steps: PaneAction[] = this.transitions().map((t) => ({ label: t.label, icon: t.icon, run: `wf:${t.action}`, on: R, changes: true, needsRecord: true, danger: t.danger }));
     const d = this.draft();
     if (d?.scheduledStatus) steps.push({ label: 'Cancel scheduled change', icon: 'x', run: 'cancel-schedule', on: R, changes: true, needsRecord: true });
-    return PANE_TABS.map((t) => t.name !== 'General' ? t : { ...t, groups: t.groups.map((g) => g.name === 'Lifecycle' ? { ...g, actions: steps } : g) });
+    const pin: PaneAction = { label: this.pinned() ? 'Unpin header' : 'Pin header', icon: 'pin', run: 'pin' };
+    return PANE_TABS.map((t) => t.name === 'General' ? { ...t, groups: t.groups.map((g) => g.name === 'Lifecycle' ? { ...g, actions: steps } : g) }
+      : t.name === 'Options' ? { ...t, groups: t.groups.map((g) => g.name === 'Page' ? { ...g, actions: [...g.actions, pin] } : g) } : t);
   });
   /** Always-visible commands. */
   protected paneQuick = computed<PaneAction[]>(() => {
@@ -489,6 +492,7 @@ export class ReleasedProductsPage {
         if (!this.releaseTargets().length) { this.toast.show('This product is already released to every company.', 'info'); break; }
         this.releaseTo.set(this.releaseTargets()[0].code); this.releaseOpen.set(true); break;
       case 'cancel-schedule': this.cancelSchedule(); break;
+      case 'pin': this.togglePin(); break;
       case 'missing':
         if (this.complete().missing.length) this.goToMissing(); else this.toast.show('All mandatory fields are filled in.', 'success');
         break;
@@ -760,6 +764,22 @@ export class ReleasedProductsPage {
   /* ---------------- sections ---------------- */
   isOpen(id: SectionId) { return this.open().has(id); }
   toggle(id: SectionId) { const n = new Set(this.open()); n.has(id) ? n.delete(id) : n.add(id); this.open.set(n); }
+  /* ---------------- pinned header ---------------- */
+  /** The header (command bar) stays on top while scrolling. Set separately for the list and a product, remembered per user. */
+  private pins = signal<{ list: boolean; record: boolean }>({ list: true, record: true });
+  protected pinned = computed(() => this.pins()[this.listMode() ? 'list' : 'record']);
+  private pinKey = () => `${this.session.scope()}.rp.pinned`;
+  private loadPins() {
+    try { const v = JSON.parse(localStorage.getItem(this.pinKey()) ?? 'null'); if (v && typeof v.list === 'boolean' && typeof v.record === 'boolean') this.pins.set(v); } catch { /* storage unavailable */ }
+  }
+  togglePin() {
+    const which = this.listMode() ? 'list' : 'record';
+    const next = { ...this.pins(), [which]: !this.pins()[which] };
+    this.pins.set(next);
+    try { localStorage.setItem(this.pinKey(), JSON.stringify(next)); } catch { /* storage unavailable */ }
+    this.toast.show(next[which] ? 'Header pinned. It stays on top while you scroll.' : 'Header unpinned. It scrolls with the page.');
+  }
+
   toggleAll() { this.open.set(this.allOpen() ? new Set() : new Set(this.visibleSections().map((s) => s.id))); }
   goTo(id: SectionId, key?: string) {
     this.open.update((s) => new Set(s).add(id));

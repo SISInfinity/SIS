@@ -1,9 +1,13 @@
-<div class="page page-company page-released page-flush">
+<div class="page page-company page-released page-flush" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()">
   @if (listMode()) { <h1 class="sr-only">Released Products</h1> }
 
   @if (listMode()) {
     <!-- Product list -->
     <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
+      <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="togglePin()" [attr.aria-pressed]="pinned()"
+        [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'">
+        <inf-icon name="pin" [size]="16" />
+      </button>
     </inf-action-pane>
     <div class="card card-flush grid-card rp-grid-card">
       <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />
@@ -20,7 +24,11 @@
       }
       <span class="ap-sep" aria-hidden="true"></span>
     </div>
-    <button apEnd type="button" class="ab-btn ab-icon ab-end" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
+    <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="togglePin()" [attr.aria-pressed]="pinned()"
+      [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'">
+      <inf-icon name="pin" [size]="16" />
+    </button>
+    <button apEnd type="button" class="ab-btn ab-icon" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
       [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
       <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
     </button>
