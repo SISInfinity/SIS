@@ -169,6 +169,8 @@ Matrix Products is not in the menu (`inMenu: false`); it opens from a product's 
 
 The summary card shows the product's key values next to its name: base unit, sales price, purchase price, average cost, primary vendor, lead time, default warehouse, safety stock and owning company. Each section's field groups flow down balanced columns (as many as the width allows), so short groups don't leave empty space; on narrow screens everything stacks into one column.
 
+Released Products uses the full width: its panels run edge to edge with 4px (about 1 mm) between the header and each panel; open sections get an accent bar on the left.
+
 **Header user and company:** the top bar shows a user icon with the current company code (for example `AE01`). Click it for the account menu, which lists every company; picking one switches the working company (remembered per user) and the Released Products list follows it.
 
 The page header is an action pane with nine tabs: **Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup, Options**. Each tab groups the commands for that area: jumps to its section of the form (Procurement settings, Approved vendors, Inventory settings …), links to the related lists (purchase orders, on-hand, movements, bills of materials, production orders, quality orders …), the lifecycle steps that apply right now (General > Lifecycle), the product setup pages (Setup), and page options (refresh, expand/collapse, copy link, print). Links marked for the product open the list already filtered by the product's name (`?q=`), or by its primary vendor for purchase orders, agreements and vendor invoices. New, Edit, Save/Discard and the next workflow step stay on the left of the pane.
