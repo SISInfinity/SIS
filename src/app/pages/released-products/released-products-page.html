@@ -1,9 +1,5 @@
 <div class="page page-company page-released">
-  @if (listMode()) {
-    <inf-page-header [crumbs]="crumbs()" title="Released Products" [favorite]="dest()">
-      <ng-container titleExtra><span class="page-count">{{ loading() ? '' : rows().length + ' product' + (rows().length === 1 ? '' : 's') + ' in ' + company() }}</span></ng-container>
-    </inf-page-header>
-  }
+  @if (listMode()) { <h1 class="sr-only">Released Products</h1> }
 
   @if (listMode()) {
     <!-- Product list -->

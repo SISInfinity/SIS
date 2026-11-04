@@ -26,7 +26,6 @@ import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
 import { WorkbenchService, destinationFor } from '../../core/workbench.service';
 import { IconComponent } from '../../shared/icon';
-import { PageHeaderComponent } from '../../shared/page-header';
 import { StatusPillComponent } from '../../shared/status-pill';
 import { type Opt, ProductFieldComponent } from './product-field';
 
@@ -199,7 +198,7 @@ interface DialogState { action: Action; label: string; reason: string; effective
  */
 @Component({
   selector: 'inf-released-products-page',
-  imports: [IconComponent, PageHeaderComponent, StatusPillComponent, ProductFieldComponent, DataGridComponent, ActionPaneComponent],
+  imports: [IconComponent, StatusPillComponent, ProductFieldComponent, DataGridComponent, ActionPaneComponent],
   templateUrl: './released-products-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -280,7 +279,6 @@ export class ReleasedProductsPage {
     return !!d && this.editing() && (JSON.stringify(d) !== this.original() || this.pendingImage() !== undefined || this.pendingDocs().length > 0);
   });
   protected allOpen = computed(() => this.visibleSections().every((s) => this.open().has(s.id)));
-  protected dest = computed(() => destinationFor(['m', MOD, PAGE]));
   protected crumbs = computed(() => {
     const d = this.draft();
     return [
