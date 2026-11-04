@@ -770,6 +770,26 @@ export class ReleasedProductsPage {
     this.goTo(m.section, m.key.split('.')[0]);
   }
 
+  /** Key values shown in the summary card. */
+  facts(): [string, string][] {
+    this.tick();
+    const d = this.draft();
+    if (!d) return [];
+    const money = (ccy: string, n: number | null | undefined) => n == null ? '—' : `${ccy} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const name = (id: number | null | undefined) => { const l = lookup(id); return l ? l.name : '—'; };
+    return [
+      ['Base unit', d.baseUom || '—'],
+      ['Sales price', d.isSellable ? money(d.salesCurrency, d.baseSalesPrice) : 'Not sellable'],
+      ['Purchase price', d.isPurchasable ? money(d.purchCurrency, d.stdPurchPrice) : 'Not purchasable'],
+      ['Average cost', money(d.salesCurrency || d.purchCurrency, d.avgCost ?? d.standardCost)],
+      ['Primary vendor', d.isPurchasable ? name(d.primaryVendorId) : 'Not purchasable'],
+      ['Lead time', d.purchLeadDays != null ? `${d.purchLeadDays} days` : '—'],
+      ['Default warehouse', d.isStocked ? name(d.defaultWhId) : 'Not stocked'],
+      ['Safety stock', d.isStocked && d.safetyStock != null ? `${d.safetyStock} ${d.baseUom}` : '—'],
+      ['Owning company', d.ownerCompanyId || '—'],
+    ];
+  }
+
   summary(id: SectionId): string[] {
     this.tick();
     const d = this.draft();

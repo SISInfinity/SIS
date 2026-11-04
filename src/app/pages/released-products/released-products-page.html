@@ -78,6 +78,9 @@
             </div>
             <p class="rp-allowed"><inf-icon name="info" [size]="13" /><span><b>{{ d.lifecycleStatus }}:</b> {{ allowedTx() }}</span></p>
           </div>
+          <dl class="rp-facts" aria-label="Key values">
+            @for (f of facts(); track f[0]) { <div><dt>{{ f[0] }}</dt><dd [attr.title]="f[1]">{{ f[1] }}</dd></div> }
+          </dl>
           <div class="rp-complete" [class.full]="complete().pct >= 100">
             <div class="rp-complete-head"><span>Data completeness</span><b>{{ complete().pct }}%</b></div>
             <span class="pbar" role="progressbar" [attr.aria-valuenow]="complete().pct" aria-valuemin="0" aria-valuemax="100" aria-label="Data completeness"><span [style.width.%]="complete().pct"></span></span>
