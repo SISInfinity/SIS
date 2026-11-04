@@ -4,12 +4,6 @@
   @if (listMode()) {
     <!-- Product list -->
     <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
-      <label apEnd class="rp-co-pick" title="Company">
-        <inf-icon name="building" [size]="15" />
-        <select (change)="setCompany($any($event.target).value)" aria-label="Company">
-          @for (c of companies; track c.code) { <option [value]="c.code" [selected]="c.code === company()">{{ c.code }} · {{ c.name }}</option> }
-        </select>
-      </label>
     </inf-action-pane>
     <div class="card card-flush grid-card rp-grid-card">
       <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />

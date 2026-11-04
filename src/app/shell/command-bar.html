@@ -75,8 +75,11 @@
   </button>
 
   <div class="menu-anchor">
-    <button type="button" class="avatar-btn" (click)="toggleProfile()" [attr.aria-expanded]="ui.profileOpen()" aria-haspopup="menu" aria-label="Account menu">
-      <span class="avatar" [class.super]="session.isSuperAdmin()">{{ session.user().initials }}</span>
+    <button type="button" class="user-chip" (click)="toggleProfile()" [attr.aria-expanded]="ui.profileOpen()" aria-haspopup="menu"
+      [attr.aria-label]="'Account menu, ' + session.user().name + ', company ' + session.companyCode()" [attr.title]="session.user().name + ' · ' + session.companyCode() + ' ' + session.companyName()">
+      <span class="uc-icon" [class.super]="session.isSuperAdmin()"><inf-icon name="user" [size]="16" /></span>
+      <span class="uc-co">{{ session.companyCode() }}</span>
+      <inf-icon class="uc-caret" name="chevron-down" [size]="13" />
     </button>
     @if (ui.profileOpen()) {
       <div class="popover glass profile-pop" role="menu" (keydown.escape)="ui.profileOpen.set(false)">
@@ -86,10 +89,14 @@
             @if (session.isSuperAdmin()) { <span class="role-badge super"><inf-icon name="shield" [size]="12" />Can make major changes</span> }
             @else { <span class="role-badge"><inf-icon name="lock" [size]="12" />System-wide settings are view only</span> }</div>
         </div>
-        <div class="profile-entity">
-          <inf-icon name="building" [size]="16" />
-          <div><span class="muted">Legal entity</span><strong>{{ session.user().legalEntity }}</strong></div>
+        <div class="menu-label"><inf-icon name="building" [size]="14" />Company</div>
+        <div class="co-switch" role="group" aria-label="Switch company">
+          @for (c of companies; track c.code) {
+            <button type="button" role="menuitemradio" class="co-opt" [class.on]="c.code === session.companyCode()" [attr.aria-checked]="c.code === session.companyCode()"
+              (click)="pickCompany(c.code)" [attr.title]="c.name"><b>{{ c.code }}</b><span>{{ c.name }}</span>@if (c.code === session.companyCode()) {<inf-icon name="check" [size]="14" />}</button>
+          }
         </div>
+        <div class="menu-sep"></div>
         <button type="button" role="menuitem" class="menu-item" (click)="profileAction('Profile settings')"><inf-icon name="user" [size]="16" /> Profile settings</button>
         <button type="button" role="menuitem" class="menu-item" (click)="ui.toggleTheme(); ui.profileOpen.set(false)"><inf-icon [name]="ui.theme() === 'dark' ? 'sun' : 'moon'" [size]="16" /> {{ ui.theme() === 'dark' ? 'Light' : 'Dark' }} theme</button>
         <button type="button" role="menuitem" class="menu-item" (click)="ui.paletteOpen.set(true); ui.profileOpen.set(false)"><inf-icon name="keyboard" [size]="16" /> Keyboard shortcuts</button>

@@ -6,6 +6,7 @@ import { DataService } from '../core/data.service';
 import { PermissionsService } from '../core/permissions.service';
 import { NAV_INDEX, score } from '../core/nav-index';
 import { findPage } from '../core/registry';
+import { GO_SHORTCUTS } from '../core/shortcuts';
 import { UiStateService } from '../core/ui-state.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
 import { IconComponent } from '../shared/icon';
@@ -69,6 +70,7 @@ export class CommandPaletteComponent {
       { id: 'theme', group: 'Actions', label: `Switch to ${this.ui.theme() === 'dark' ? 'light' : 'dark'} theme`, icon: this.ui.theme() === 'dark' ? 'sun' : 'moon', run: () => this.ui.toggleTheme() },
       { id: 'nav', group: 'Actions', label: this.ui.navCollapsed() ? 'Expand navigation' : 'Collapse navigation', icon: 'panel-left', keys: 'Ctrl B', run: () => this.ui.toggleNav() },
       { id: 'wb', group: 'Actions', label: this.ui.workbenchOpen() ? 'Hide personal workbench' : 'Show personal workbench', icon: 'panel-right', keys: 'Ctrl .', run: () => this.ui.workbenchOpen.update((v) => !v) },
+      ...GO_SHORTCUTS.map((g) => ({ id: 'go:' + g.code, group: 'Actions' as const, label: `Open ${g.label.toLowerCase()}`, icon: g.icon, keys: g.keys, run: () => this.router.navigate(g.route) })),
     );
     return list;
   });

@@ -47,7 +47,7 @@ src/app/
     module-explorer         Left navigation: the 20 modules (Home is reached from the logo or the trail); a module opens its menu in a flyout to the right,
                             where each menu (Transactions, Masters, Inquiries, Setup) expands its pages underneath;
                             one icon expands or collapses all menus; each page has a favorite star
-    workbench               Right pane: Recent, Favorites, Selected workspaces
+    workbench               Right pane: Favorites (top 5), Selected workspaces (top 5), Recent
     command-palette         Ctrl/Cmd+K or /: search pages and records and run commands in one place
     ai-panel                Infinity AI assistant
     toasts
@@ -165,9 +165,11 @@ Matrix Products is not in the menu (`inMenu: false`); it opens from a product's 
 
 ### Released Products
 
-`#/m/product-management/released-products` opens the product list for the chosen company (company picker in the list toolbar): number, name, category, type, primary category, brand, base UoM, barcode, sales price, primary vendor, stocked, lifecycle status and completeness (purchase price, released-to companies and last change are in the column chooser), with search, status filters, sorting and CSV export. Click a product to open it (`/AE01-FG-000012`); **All products** goes back, the arrows step through the list, and the *Released to* company chips switch to another company's values for the same product. The details form has ten sections: General, Classification, Units & Physical, Variants, Inventory, Procurement, Sales, Manufacturing, Costing & Planning, and Lifecycle & Workflow.
+`#/m/product-management/released-products` opens the product list for the company shown in the header: number, name, category, type, primary category, brand, base UoM, barcode, sales price, primary vendor, stocked, lifecycle status and completeness (purchase price, released-to companies and last change are in the column chooser), with search, status filters, sorting and CSV export. Click a product to open it (`/AE01-FG-000012`); **All products** goes back, the arrows step through the list, and the *Released to* company chips switch to another company's values for the same product. The details form has ten sections: General, Classification, Units & Physical, Variants, Inventory, Procurement, Sales, Manufacturing, Costing & Planning, and Lifecycle & Workflow.
 
 The summary card shows the product's key values next to its name: base unit, sales price, purchase price, average cost, primary vendor, lead time, default warehouse, safety stock and owning company. Each section's field groups flow down balanced columns (as many as the width allows), so short groups don't leave empty space; on narrow screens everything stacks into one column.
+
+**Header user and company:** the top bar shows a user icon with the current company code (for example `AE01`). Click it for the account menu, which lists every company; picking one switches the working company (remembered per user) and the Released Products list follows it.
 
 The page header is an action pane with nine tabs: **Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup, Options**. Each tab groups the commands for that area: jumps to its section of the form (Procurement settings, Approved vendors, Inventory settings …), links to the related lists (purchase orders, on-hand, movements, bills of materials, production orders, quality orders …), the lifecycle steps that apply right now (General > Lifecycle), the product setup pages (Setup), and page options (refresh, expand/collapse, copy link, print). Links marked for the product open the list already filtered by the product's name (`?q=`), or by its primary vendor for purchase orders, agreements and vendor invoices. New, Edit, Save/Discard and the next workflow step stay on the left of the pane.
 
@@ -191,6 +193,9 @@ Sample data: the 18 Global Products plus a service, a kit, a hazardous aerosol a
 | Ctrl/Cmd + J | Infinity AI |
 | Ctrl/Cmd + B | Collapse or expand navigation |
 | Ctrl/Cmd + . | Show or hide the workbench |
+| Alt + O | Open Purchase orders |
+| Alt + S | Open Sales orders |
+| Alt + P | Open Released Products |
 | Alt + N | New record on the current list |
 | ↑ ↓ Home End PgUp PgDn | Move through grid rows |
 | Space / Enter | Select / open a row |

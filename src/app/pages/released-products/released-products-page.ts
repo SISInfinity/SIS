@@ -216,7 +216,6 @@ export class ReleasedProductsPage {
   protected canChange = computed(() => this.perms.canChange(MOD, PAGE));
   protected role = computed(() => this.session.user().roleKey);
 
-  protected readonly companies = COMPANIES;
   protected readonly docTypes = DOC_TYPES;
   protected readonly certTypes = CERT_TYPES;
   protected readonly packLevels = PACK_LEVELS;
@@ -226,7 +225,7 @@ export class ReleasedProductsPage {
   protected readonly uoms = UOMS;
 
   /* ---------------- context ---------------- */
-  private defaultCompany = (() => { const m = /\(([A-Z0-9]{2,5})\)/.exec(this.session.user().legalEntity); return m && COMPANIES.some((c) => c.code === m[1]) ? m[1] : 'AE01'; })();
+  private defaultCompany = this.session.companyCode();
   protected parsed = computed(() => (this.recordId() ? parseReleaseId(this.recordId()!) : null));
   /** Shared with the service so the choice survives moving between the list and record URLs (separate routes). */
   protected company = this.svc.company;
@@ -340,6 +339,17 @@ export class ReleasedProductsPage {
 
   constructor() {
     if (!this.company()) this.company.set(this.defaultCompany);
+    // Switching company in the header switches the list too.
+    effect(() => {
+      const co = this.session.companyCode();
+      untracked(() => {
+        if (co === this.company()) return;
+        if (this.dirty()) { this.session.setCompany(this.company()); this.toast.show('Save or discard your changes before switching company.', 'info'); return; }
+        this.setCompany(co);
+      });
+    });
+    // Opening another company's record (e.g. from the Released to chips) makes it the working company.
+    effect(() => { const co = this.company(); if (co) untracked(() => this.session.setCompany(co)); });
     // The details view has no page header, so the breadcrumb is set here.
     const trail = inject(BreadcrumbService);
     effect(() => trail.set(this.crumbs()));
@@ -393,6 +403,7 @@ export class ReleasedProductsPage {
   setCompany(code: string) {
     if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
     this.company.set(code);
+    this.session.setCompany(code);
     this.isNew.set(false);
     this.router.navigate(['/m', MOD, PAGE]);
   }

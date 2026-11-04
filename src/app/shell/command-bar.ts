@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { COMPANIES } from '../core/product-masters';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { BreadcrumbService } from '../core/breadcrumb.service';
@@ -20,6 +21,7 @@ export class CommandBarComponent {
   protected ui = inject(UiStateService);
   protected notes = inject(NotificationsService);
   protected session = inject(SessionService);
+  protected companies = COMPANIES;
   protected trail = inject(BreadcrumbService);
   private router = inject(Router);
   private toast = inject(ToastService);
@@ -45,5 +47,11 @@ export class CommandBarComponent {
   profileAction(label: string) {
     this.ui.profileOpen.set(false);
     this.toast.show(`${label} is managed by your administrator in this environment.`, 'info');
+  }
+
+  pickCompany(code: string) {
+    this.session.setCompany(code);
+    this.ui.profileOpen.set(false);
+    this.toast.show(`Working in ${code} · ${this.session.companyName()}.`);
   }
 }

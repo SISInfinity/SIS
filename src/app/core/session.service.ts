@@ -1,4 +1,5 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, signal } from '@angular/core';
+import { COMPANY_MAP } from './product-masters';
 
 export type RoleKey = 'admin' | 'superadmin';
 
@@ -30,6 +31,31 @@ export class SessionService {
 
   /** Prefix for any preference that belongs to the user rather than the device. */
   readonly scope = computed(() => `user.${this.user().id}`);
+
+  /** Company the user is working in (shown in the header). Starts at the user's legal entity; remembered per user. */
+  private readonly chosen = signal('');
+  readonly companyCode = computed(() => {
+    const c = this.chosen();
+    if (c && COMPANY_MAP.has(c)) return c;
+    const m = /\(([A-Z0-9]{2,5})\)/.exec(this.user().legalEntity);
+    return m && COMPANY_MAP.has(m[1]) ? m[1] : 'AE01';
+  });
+  readonly companyName = computed(() => COMPANY_MAP.get(this.companyCode())?.name ?? '');
+
+  constructor() {
+    effect(() => {
+      const key = `${this.scope()}.company`;
+      let v = '';
+      try { v = localStorage.getItem(key) ?? ''; } catch { /* storage unavailable */ }
+      this.chosen.set(v);
+    });
+  }
+
+  setCompany(code: string) {
+    if (!COMPANY_MAP.has(code) || code === this.companyCode()) return;
+    this.chosen.set(code);
+    try { localStorage.setItem(`${this.scope()}.company`, code); } catch { /* storage unavailable */ }
+  }
 }
 
 const GUEST: AppUser = {

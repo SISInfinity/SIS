@@ -6,6 +6,7 @@ import { SessionService } from './core/session.service';
 import { UiStateService } from './core/ui-state.service';
 import { WorkbenchService, destinationFor } from './core/workbench.service';
 import { findPage } from './core/registry';
+import { GO_SHORTCUTS } from './core/shortcuts';
 import { AiPanelComponent } from './shell/ai-panel';
 import { CommandBarComponent } from './shell/command-bar';
 import { CommandPaletteComponent } from './shell/command-palette';
@@ -77,6 +78,15 @@ export class App {
     if (mod && k === 'j') { e.preventDefault(); this.ui.aiOpen.update((v) => !v); return; }
     if (mod && k === 'b') { e.preventDefault(); this.ui.toggleNav(); return; }
     if (mod && k === '.') { e.preventDefault(); this.ui.workbenchOpen.update((v) => !v); return; }
+    // Alt+O / Alt+S / Alt+P open a page. The physical key is used so it also works where Alt types a symbol (macOS).
+    const go = e.altKey && !mod && !e.shiftKey ? GO_SHORTCUTS.find((g) => g.code === e.code) : undefined;
+    if (go) {
+      e.preventDefault();
+      if (!findPage(go.route[1], go.route[2])) return;
+      this.ui.closeOverlays();
+      this.router.navigate(go.route);
+      return;
+    }
     if (e.altKey && k === 'n') {
       const seg = this.router.url.split('?')[0].split('/').filter(Boolean);
       if (seg[0] === 'm' && seg[2] && findPage(seg[1], seg[2]) && this.perms.canChange(seg[1], seg[2])) { e.preventDefault(); this.router.navigate(['/m', seg[1], seg[2], 'new']); }
