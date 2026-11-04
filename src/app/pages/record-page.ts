@@ -10,7 +10,8 @@ import { fmtCell } from '../core/format';
 import { ColumnDef, PageDef, PaneAction, RelatedGrid, Row } from '../core/models';
 import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { ReleasedProductService } from '../core/released-product.service';
-import { MODULE_MAP } from '../core/registry';
+import { MODULE_MAP, pageIcon } from '../core/registry';
+import { copyLink, defaultPane } from '../core/default-pane';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
 import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
@@ -68,12 +69,17 @@ export class RecordPage {
     { label: 'Delete', icon: 'trash', run: 'delete', needsRecord: true, changes: true, danger: true },
     { label: 'Close', icon: 'x', run: 'close' },
   ];
+  /** The page's own action pane, or the standard one built from its module. */
+  protected pane = computed(() => { const m = this.mod(); const p = this.page(); return p?.actionPane ?? (m && p ? defaultPane(m, p) : []); });
+  protected icon = computed(() => { const p = this.page(); return p ? pageIcon(p) : 'file'; });
   protected paneContext = computed<PaneContext>(() => ({ mode: 'record', records: this.isNew() ? 0 : 1, canChange: this.canChange(), busy: this.loading() || this.saving() }));
   /** Header strip: the page's chosen fields with their current values. */
   protected headerFields = computed(() => {
     const p = this.page(); const v = this.values();
-    if (!p?.headerFields) return [];
-    return p.headerFields.flatMap((k) => {
+    if (!p) return [];
+    // Pages without chosen header fields show their first few values, so the summary is never empty.
+    const keys = p.headerFields ?? p.columns.filter((c) => c.key !== p.titleKey && c.key !== this.idKey() && c.type !== 'status').slice(0, 6).map((c) => c.key);
+    return keys.flatMap((k) => {
       const c = p.columns.find((x) => x.key === k);
       return c ? [{ key: k, label: c.label, type: c.type, value: v[k] }] : [];
     });
@@ -229,6 +235,11 @@ export class RecordPage {
       case 'new': this.router.navigate(['/m', this.moduleId(), this.pageId(), 'new']); break;
       case 'delete': this.remove(); break;
       case 'close': this.close(); break;
+      case 'expand': this.collapsed.set(new Set()); break;
+      case 'collapse': this.collapsed.set(new Set([...this.sections().map((x) => x.name), ...this.related().map((g) => 'rel:' + g.page)])); break;
+      case 'favorite': { const d = this.dest(); if (d) { this.wb.toggleFavorite(d); this.toast.show(this.wb.isFavorite(d.key) ? 'Added to favorites.' : 'Removed from favorites.'); } break; }
+      case 'copy-link': copyLink((m) => this.toast.show(m)); break;
+      case 'print': window.print(); break;
       case 'refresh':
         if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
         this.data.loadRecord(this.moduleId(), this.pageId(), this.recordId()).then((r) => r && this.bind(r));

@@ -9,41 +9,24 @@ import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
-import { destinationFor } from '../core/workbench.service';
+import { WorkbenchService, destinationFor } from '../core/workbench.service';
 import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
+import { defaultPane, copyLink } from '../core/default-pane';
 import { DataGridComponent } from '../shared/data-grid';
-import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
 
 /** List page: one template for every entity in every module. */
 @Component({
   selector: 'inf-list-page',
-  imports: [RouterLink, IconComponent, PageHeaderComponent, DataGridComponent, ActionPaneComponent],
+  imports: [RouterLink, PageHeaderComponent, DataGridComponent, ActionPaneComponent],
   template: `
     @if (page(); as p) {
-      <div class="page page-list" [class.has-pane]="!!p.actionPane">
-        @if (p.actionPane) {
-          <inf-action-pane [label]="p.name" [tabs]="p.actionPane" [quick]="quick" [context]="paneContext()" (act)="run($event)" />
-        }
-        <inf-page-header [crumbs]="crumbs()" [title]="p.name" [favorite]="dest()">
-          @if (p.actionPane) {
-            <ng-container titleExtra><span class="page-count">{{ loading() ? '' : rows().length + ' ' + p.noun + (rows().length === 1 ? '' : 's') }}</span></ng-container>
-          } @else {
-          @if (selection().length && canChange()) {
-            <button type="button" class="btn btn-danger-ghost" (click)="deleteSelected()" [disabled]="busy()">
-              <inf-icon name="trash" [size]="15" /> Delete {{ selection().length }}
-            </button>
-          }
-          <button type="button" class="btn btn-secondary" (click)="reload()" [disabled]="loading()" title="Refresh"><inf-icon name="refresh" [size]="15" /> Refresh</button>
-          @if (canChange()) {
-            <a class="btn btn-primary" [routerLink]="['/m', moduleId(), pageId(), 'new']" title="New (Alt+N)"><inf-icon name="plus" [size]="15" /> New {{ p.noun }}</a>
-          }
-          }
-        </inf-page-header>
-        @if (!canChange() && !p.actionPane) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
+      <div class="page page-list page-flush has-pane">
+        <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)" />
+        <inf-page-header [crumbs]="crumbs()" [title]="p.name" [bare]="true" />
         <div class="card card-flush grid-card">
           <inf-data-grid [gridId]="moduleId() + '/' + pageId()" [columns]="p.columns" [rows]="rows()" [loading]="loading()" [noun]="p.noun"
-            [initialStatus]="status() ?? ''" [initialQuery]="q() ?? ''" [advanced]="!!p.advancedGrid" (open)="open($event)" (selectionChange)="selection.set($event)" />
+            [initialStatus]="status() ?? ''" [initialQuery]="q() ?? ''" [advanced]="!!p.advancedGrid" [openOnClick]="true" (open)="open($event)" (selectionChange)="selection.set($event)" />
         </div>
       </div>
     } @else {
@@ -71,6 +54,9 @@ export class ListPage {
   protected mod = computed(() => MODULE_MAP.get(this.moduleId()));
   protected page = computed(() => this.mod()?.pages.find((p) => p.id === this.pageId()));
   protected dest = computed(() => destinationFor(['m', this.moduleId(), this.pageId()]));
+  /** The page's own action pane, or the standard one built from its module. */
+  protected pane = computed(() => { const m = this.mod(); const p = this.page(); return p?.actionPane ?? (m && p ? defaultPane(m, p) : []); });
+  private wb = inject(WorkbenchService);
   protected crumbs = computed<Crumb[]>(() => {
     const m = this.mod();
     return m ? pageTrail(m, this.page()) : [];
@@ -120,6 +106,9 @@ export class ListPage {
       case 'edit': if (selected.length === 1) this.open(selected[0]); break;
       case 'delete': this.deleteSelected(); break;
       case 'refresh': this.reload(); break;
+      case 'favorite': { const d = this.dest(); if (d) { this.wb.toggleFavorite(d); this.toast.show(this.wb.isFavorite(d.key) ? 'Added to favorites.' : 'Removed from favorites.'); } break; }
+      case 'copy-link': copyLink((m) => this.toast.show(m)); break;
+      case 'print': window.print(); break;
       case 'export': this.grid()?.exportCsv(); break;
       case 'release': {
         if (!this.canChange() || !selected.length) return;

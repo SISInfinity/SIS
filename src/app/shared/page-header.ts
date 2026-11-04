@@ -10,6 +10,7 @@ export type { Crumb };
   selector: 'inf-page-header',
   imports: [IconComponent],
   template: `
+    @if (bare()) { <h1 class="sr-only">{{ title() }}</h1> } @else {
     <div class="page-head">
       <div class="page-title">
         <h1>{{ title() }}</h1>
@@ -23,9 +24,10 @@ export type { Crumb };
       </div>
       <div class="page-actions"><ng-content /></div>
     </div>
-    @if (subtitle()) { <p class="page-sub">{{ subtitle() }}</p> }`,
+    @if (subtitle()) { <p class="page-sub">{{ subtitle() }}</p> }
+    }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'page-header' },
+  host: { class: 'page-header', '[class.ph-bare]': 'bare()' },
 })
 export class PageHeaderComponent {
   protected wb = inject(WorkbenchService);
@@ -33,6 +35,8 @@ export class PageHeaderComponent {
   readonly title = input('');
   readonly subtitle = input('');
   readonly favorite = input<Destination | null>(null);
+  /** Keep the breadcrumb and an accessible heading but show no title row (pages that lead with the action pane). */
+  readonly bare = input(false);
   private trail = inject(BreadcrumbService);
   constructor() { effect(() => this.trail.set(this.crumbs())); }
   protected isFav = computed(() => { const f = this.favorite(); return !!f && this.wb.favorites().some((x) => x.key === f.key); });

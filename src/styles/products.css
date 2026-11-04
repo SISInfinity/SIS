@@ -244,14 +244,14 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 .rp-facts dt { font-size: var(--fs-xs); color: var(--text-3); font-weight: 500; }
 .rp-facts dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Field groups flow down balanced columns so short groups don't leave gaps */
-.rp-detail .fgroups { display: block; column-width: 280px; column-gap: 28px; }
-.rp-detail .fgroups > * { width: 100%; margin-bottom: 20px; }
+.page-flush .fgroups { display: block; column-width: 280px; column-gap: 28px; }
+.page-flush .fgroups > * { width: 100%; margin-bottom: 20px; }
 /* Groups may continue into the next column; single fields never split and a heading stays with its first field */
-.rp-detail .fgroups > .fgroup { display: block; }
-.rp-detail .fgroups > .fgroup > legend { float: none; break-after: avoid; }
-.rp-detail .fgroups > .fgroup > * + * { margin-top: 12px; }
+.page-flush .fgroups > .fgroup { display: block; }
+.page-flush .fgroups > .fgroup > legend { float: none; break-after: avoid; }
+.page-flush .fgroups > .fgroup > * + * { margin-top: 12px; }
 .rp-detail:not(.is-editing) .fgroups > .fgroup > * + * { margin-top: 8px; }
-.rp-detail .fgroups > .fgroup > :not(legend) { display: block; break-inside: avoid; }
+.page-flush .fgroups > .fgroup > :not(legend) { display: block; break-inside: avoid; }
 /* Summary card adapts to the space the page actually has (side panels included) */
 @container rpd (min-width: 1080px) { .rp-summary { grid-template-columns: 96px minmax(240px, 1fr) minmax(0, 1.4fr) minmax(220px, 280px); } }
 @container rpd (max-width: 1079px) {
@@ -260,12 +260,5 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 @container rpd (max-width: 1079px) and (min-width: 701px) { .rp-summary { grid-template-columns: 96px minmax(0, 1fr) minmax(220px, 280px); } }
 @container rpd (max-width: 700px) { .rp-facts { grid-row: auto; } }
 
-/* ---- Released Products: full-width panels, 1 mm (4px) from the header and between panels, 2 mm (8px) at the sides ---- */
-.page.page-released { max-width: none; padding: 4px 8px 24px; }
-.page-released .ap { margin: 0 0 4px; }
-.page-released .card, .page-released .ap { border-radius: 0; }
 .page-released .rp-summary { margin-bottom: 0; }
-.page-released .co-detail { gap: 4px; }
-.page-released .banner, .page-released .rp-warnings, .page-released .rp-note { margin: 0; border-radius: 0; }
-/* Keep a left accent so the panels still read as separate blocks */
-.page-released .ftab.open { box-shadow: inset 3px 0 0 var(--accent); }
+

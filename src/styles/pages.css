@@ -301,3 +301,48 @@
   .setup-bar { width: 100%; }
   .rule-tag { display: none; }
 }
+
+/* ===================================================================
+   Flush layout (every master and transaction page, same as Released Products):
+   the command bar first, no title row, panels fill the width with 2 mm (8px)
+   at the sides and 1 mm (4px) from the header and between panels.
+   =================================================================== */
+.page.page-flush { max-width: none; padding: 4px 8px 24px; display: flex; flex-direction: column; gap: 4px; }
+.page.page-flush > * { margin: 0; }
+.page-header.ph-bare { display: contents; }
+.page-flush .card, .page-flush .ap, .page-flush .action-bar, .page-flush .banner { border-radius: 0; }
+.page-flush .ap { margin: 0; }
+.page-flush .co-layout, .page-flush .co-detail, .page-flush .record-layout, .page-flush .record-main, .page-flush .related-grids { gap: 4px; }
+.page-flush .record-layout { grid-template-columns: minmax(0, 1fr); }
+.page-flush .co-detail > *, .page-flush .record-main > * { margin: 0; }
+/* Open sections carry an accent bar on the left */
+.page-flush .ftab.open, .page-flush .form-section.open { box-shadow: inset 3px 0 0 var(--accent); }
+.page-flush .grid-card { min-height: 420px; }
+
+/* Record summary (generic record pages) */
+.rec-summary { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 2fr); gap: 16px; align-items: center; padding: 14px; }
+.rs-main { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.rs-icon { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent); }
+.rs-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.rs-title strong { font-size: 17px; font-weight: 650; color: var(--text); }
+.rs-code { font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+.rs-sub { flex-basis: 100%; font-size: var(--fs-xs); }
+.rs-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px 16px; margin: 0; padding-left: 16px; border-left: 1px solid var(--border); }
+.rs-facts div { min-width: 0; }
+.rs-facts dt { font-size: var(--fs-xs); color: var(--text-3); font-weight: 500; }
+.rs-facts dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) {
+  .rec-summary { grid-template-columns: minmax(0, 1fr); }
+  .rs-facts { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+}
+
+/* Company page: the record's name sits in its toolbar */
+.ab-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin-left: 8px; font-size: var(--fs-sm); }
+.ab-title strong { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .ab-title { flex-basis: 100%; margin: 4px 0 0; flex-wrap: wrap; } }
+/* Record form: small sections sit side by side, larger ones take the full width, so there are no empty strips */
+.page-flush .record-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 4px; align-items: stretch; }
+.page-flush .record-form > .form-section { margin: 0; min-width: 0; }
+.page-flush .record-form > .form-section.fs-wide, .page-flush .record-form > .form-section.closed { grid-column: 1 / -1; }
+/* Company list fills the height of the window beside the details */
+@media (min-width: 1101px) { .page-flush .co-list { height: calc(100dvh - var(--bar-h) - 76px); max-height: none; } }

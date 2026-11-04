@@ -1,13 +1,5 @@
-<div class="page page-company">
-  <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New company' : (draft()?.name ?? 'Company')" [favorite]="dest()">
-    <ng-container titleExtra>
-      @if (draft(); as d) {
-        @if (!isNew()) { <span class="record-code">{{ d.id }}</span> <inf-status [value]="d.status" /> }
-        @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
-        @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
-      }
-    </ng-container>
-  </inf-page-header>
+<div class="page page-company page-flush">
+  <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New company' : (draft()?.name ?? 'Company')" [bare]="true" />
 
   <!-- Action bar -->
   <div class="action-bar" role="toolbar" aria-label="Company actions">
@@ -31,6 +23,15 @@
         <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" /><span>{{ allOpen() ? 'Collapse all' : 'Expand all' }}</span>
       </button>
     </div>
+    @if (draft(); as d) {
+      <span class="ab-title">
+        @if (!isNew()) { <span class="record-code">{{ d.id }}</span> }
+        <strong>{{ isNew() ? 'New company' : d.name }}</strong>
+        @if (!isNew()) { <inf-status [value]="d.status" /> }
+        @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
+        @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+      </span>
+    }
     <span class="ab-hint muted">@if (!canChange()) {Only a Super Admin can change companies} @else if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
   </div>
 

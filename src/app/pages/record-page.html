@@ -1,4 +1,4 @@
-<div class="page page-record">
+<div class="page page-record page-flush">
   @if (missing()) {
     <div class="empty empty-page">
       <h1>Record not found</h1>
@@ -7,44 +7,40 @@
       @else { <a class="btn btn-primary" routerLink="/">Go to Home</a> }
     </div>
   } @else if (page(); as p) {
-    @if (p.actionPane) {
-      <inf-action-pane [label]="p.name" [tabs]="p.actionPane" [quick]="quick" [context]="paneContext()" (act)="run($event)" />
-    }
-    <inf-page-header [crumbs]="crumbs()" [title]="loading() ? '' : heading()" [favorite]="dest()">
-      <ng-container titleExtra>
-        @if (loading()) { <span class="sk sk-title" aria-hidden="true"></span> }
-        @else {
-          @if (!isNew()) { <span class="record-code">{{ record()?.[idKey()] }}</span> }
-          @if (statusKey() && !isNew()) { <inf-status [value]="form.getRawValue()[statusKey()!]" /> }
-          @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
-        }
-      </ng-container>
-      @if (!p.actionPane) {
-      @if (!isNew() && canChange()) {
-        <button type="button" class="btn btn-danger-ghost" (click)="remove()" [disabled]="loading() || saving()"><inf-icon name="trash" [size]="15" /> Delete</button>
+    <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)">
+      <a apStart class="ab-btn" [routerLink]="['/m', moduleId(), pageId()]" [attr.title]="'All ' + p.name.toLowerCase()"><inf-icon name="chevron-left" [size]="16" /><span>All {{ p.name.toLowerCase() }}</span></a>
+      <span apStart class="ap-sep" aria-hidden="true"></span>
+    </inf-action-pane>
+    <inf-page-header [crumbs]="crumbs()" [title]="loading() ? p.name : heading()" [bare]="true" />
+    <!-- Summary: what this record is, then its key values -->
+    <section class="rec-summary card" aria-label="Summary">
+      <div class="rs-main">
+        <span class="rs-icon"><inf-icon [name]="icon()" [size]="22" /></span>
+        <div class="rs-title">
+          @if (loading()) { <span class="sk sk-title" aria-hidden="true"></span> }
+          @else {
+            @if (!isNew()) { <span class="mono rs-code">{{ record()?.[idKey()] }}</span> }
+            <strong>{{ heading() }}</strong>
+            @if (statusKey() && !isNew()) { <inf-status [value]="form.getRawValue()[statusKey()!]" /> }
+            @if (isNew()) { <span class="mode-chip"><i></i>Creating</span> }
+            @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+          }
+          <span class="rs-sub muted">{{ p.name }} · {{ mod()!.name }}@if (savedAt()) { · saved today at {{ savedAt() }}}</span>
+        </div>
+      </div>
+      @if (headerFields().length) {
+        <dl class="rs-facts">
+          @for (f of headerFields(); track f.key) {
+            <div>
+              <dt>{{ f.label }}</dt>
+              @if (loading()) { <dd><span class="sk" style="width: 80px" aria-hidden="true"></span></dd> }
+              @else if (f.type === 'status') { <dd><inf-status [value]="'' + (f.value ?? '')" /></dd> }
+              @else { <dd [class.mono]="f.type === 'id'" [attr.title]="fmt(f.value, f.type)">{{ fmt(f.value, f.type) || '—' }}</dd> }
+            </div>
+          }
+        </dl>
       }
-      <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-      @if (canChange()) {
-        <button type="button" class="btn btn-secondary" (click)="save(true)" [disabled]="loading() || saving()">Save and close</button>
-        <button type="button" class="btn btn-primary" (click)="save()" [disabled]="loading() || saving()" title="Save (Ctrl+S)">
-          <inf-icon name="save" [size]="15" /> {{ saving() ? 'Saving…' : 'Save' }}
-        </button>
-      }
-      }
-    </inf-page-header>
-    @if (headerFields().length) {
-      <section class="record-header card" aria-label="Summary">
-        @for (f of headerFields(); track f.key) {
-          <div class="rh-field">
-            <span class="rh-label">{{ f.label }}</span>
-            @if (loading()) { <span class="sk" style="width: 80px" aria-hidden="true"></span> }
-            @else if (f.type === 'status') { <span class="rh-value"><inf-status [value]="'' + (f.value ?? '')" /></span> }
-            @else { <span class="rh-value" [class.mono]="f.type === 'id'" [attr.title]="fmt(f.value, f.type)">{{ fmt(f.value, f.type) || '—' }}</span> }
-          </div>
-        }
-      </section>
-    }
-    @if (!canChange() && !p.actionPane) { <div class="banner tone-info view-only" role="note"><inf-icon name="lock" [size]="16" /><span>View only. Only a Super Admin can make changes here.</span></div> }
+    </section>
 
     @if (confirmLeave()) {
       <div class="banner tone-warning" role="alert">
@@ -59,7 +55,7 @@
       <div class="record-main">
       <form class="record-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
         @for (s of sections(); track s.name) {
-          <section class="card form-section" [class.closed]="!isOpen(s.name)">
+          <section class="card form-section" [class.closed]="!isOpen(s.name)" [class.open]="isOpen(s.name)" [class.fs-wide]="s.cols.length > 4">
             <button type="button" class="fs-head" (click)="toggle(s.name)" [attr.aria-expanded]="isOpen(s.name)" [attr.aria-controls]="'sec-' + s.name">
               <inf-icon [name]="isOpen(s.name) ? 'chevron-down' : 'chevron-right'" [size]="15" />
               <h2>{{ s.name }}</h2>
@@ -115,26 +111,6 @@
       }
       </div>
 
-      <aside class="record-side">
-        <section class="card">
-          <header class="card-head"><h2>Record</h2></header>
-          <dl class="facts">
-            <div><dt>Module</dt><dd>{{ mod()!.name }}</dd></div>
-            <div><dt>List</dt><dd><a [routerLink]="['/m', moduleId(), pageId()]">{{ p.name }}</a></dd></div>
-            <div><dt>Number</dt><dd>{{ loading() ? '' : record()?.[idKey()] }}</dd></div>
-            <div><dt>Legal entity</dt><dd>AE01</dd></div>
-            @if (savedAt()) { <div><dt>Last saved</dt><dd>Today at {{ savedAt() }}</dd></div> }
-          </dl>
-        </section>
-        <section class="card shortcuts">
-          <header class="card-head"><h2>Shortcuts</h2></header>
-          <ul>
-            <li><kbd>Ctrl</kbd><kbd>S</kbd><span>Save</span></li>
-            <li><kbd>Esc</kbd><span>Close</span></li>
-            <li><kbd>Tab</kbd><span>Next field</span></li>
-          </ul>
-        </section>
-      </aside>
     </div>
   }
 </div>

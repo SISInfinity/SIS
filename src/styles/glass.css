@@ -1,0 +1,115 @@
+/* ==========================================================================
+   Glassmorphism — professional, not flashy.
+   Frosted surfaces over a soft ambient backdrop, a faint inner light line on
+   the top edge for depth, 16px panels, 10px controls, and data tables on a
+   more opaque layer so figures stay crisp.
+   ========================================================================== */
+:root {
+  --glass-blur: saturate(150%) blur(18px);
+  --glass-1: rgba(255, 255, 255, .58);          /* cards, panels */
+  --glass-2: rgba(255, 255, 255, .7);           /* bars, sidebars */
+  --glass-3: rgba(255, 255, 255, .86);          /* modals, menus */
+  --glass-table: rgba(255, 255, 255, .9);       /* data tables */
+  --glass-table-head: rgba(246, 248, 252, .96);
+  --glass-edge: rgba(255, 255, 255, .65);
+  --glass-line: rgba(16, 32, 64, .08);
+  --glass-hl: inset 0 1px 0 rgba(255, 255, 255, .85);
+  --glass-shadow: 0 8px 28px -12px rgba(22, 42, 90, .18), 0 1px 2px rgba(22, 42, 90, .05);
+  --r-panel: 16px;
+  --r-ctl: 10px;
+  --bg-ambient-a: rgba(47, 107, 255, .16);
+  --bg-ambient-b: rgba(124, 92, 255, .12);
+  --bg-ambient-c: rgba(20, 184, 166, .08);
+}
+:root[data-theme='dark'] {
+  --glass-1: rgba(18, 32, 64, .5);
+  --glass-2: rgba(12, 23, 48, .62);
+  --glass-3: rgba(14, 26, 54, .86);
+  --glass-table: rgba(12, 22, 46, .84);
+  --glass-table-head: rgba(18, 31, 62, .95);
+  --glass-edge: rgba(150, 180, 240, .14);
+  --glass-line: rgba(150, 180, 240, .12);
+  --glass-hl: inset 0 1px 0 rgba(255, 255, 255, .08);
+  --glass-shadow: 0 10px 30px -12px rgba(0, 0, 0, .6);
+  --bg-ambient-a: rgba(47, 107, 255, .2);
+  --bg-ambient-b: rgba(124, 92, 255, .14);
+  --bg-ambient-c: rgba(20, 184, 166, .08);
+}
+/* Soft backdrop so the glass has something to frost */
+.ambient {
+  background:
+    radial-gradient(1000px 620px at 8% -12%, var(--bg-ambient-a), transparent 62%),
+    radial-gradient(900px 640px at 108% 108%, var(--bg-ambient-b), transparent 60%),
+    radial-gradient(700px 500px at 60% 40%, var(--bg-ambient-c), transparent 65%);
+}
+
+/* ---------- Glass surfaces ---------- */
+.topbar.glass-bar, .nav.glass-panel, .wb.glass-panel {
+  background: var(--glass-2);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+.topbar.glass-bar { box-shadow: var(--glass-hl); border-bottom-color: var(--glass-line); }
+.nav.glass-panel { box-shadow: var(--glass-hl); border-right-color: var(--glass-line); }
+.wb.glass-panel { box-shadow: var(--glass-hl), var(--glass-shadow); border-left-color: var(--glass-line); }
+
+.card, .ap, .action-bar, .rec-summary, .rp-summary, .setup {
+  background: var(--glass-1);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hl), var(--glass-shadow);
+  border-radius: var(--r-panel);
+}
+/* Nested panels inside a glass card stay light so layers don't stack up */
+.card .card, .rp-complete { background: rgba(255, 255, 255, .35); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--glass-hl); border-color: var(--glass-edge); border-radius: 12px; }
+:root[data-theme='dark'] .card .card, :root[data-theme='dark'] .rp-complete { background: rgba(255, 255, 255, .04); }
+
+.glass, .popover, .palette, .menu, .head-menu, .rp-dialog, .ai-panel, .toast {
+  background: var(--glass-3);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hl), var(--shadow-3);
+}
+.popover, .palette, .rp-dialog, .menu, .head-menu { border-radius: var(--r-panel); }
+
+/* Every page keeps the rounded glass panels (overrides the square flush panels) */
+.page-flush .card, .page-flush .ap, .page-flush .action-bar, .page-flush .banner { border-radius: var(--r-panel); }
+.page-flush .ftab, .page-flush .form-section { overflow: hidden; }
+.page-flush .ftab.open, .page-flush .form-section.open { box-shadow: var(--glass-hl), var(--glass-shadow), inset 3px 0 0 var(--accent); }
+.banner { border-radius: 12px; }
+
+/* ---------- Data tables: a more opaque layer so numbers stay crisp ---------- */
+.grid-card, .sub-grid-wrap, .rp-grid .sub-grid-wrap, .grid-embedded {
+  background: var(--glass-table);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.grid-card { border-radius: var(--r-panel); overflow: hidden; }
+.grid thead th, .sub-grid th { background: var(--glass-table-head); }
+.grid td, .sub-grid td { font-variant-numeric: tabular-nums; }
+.sub-grid-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--glass-line); }
+
+/* ---------- Controls: 10px corners ---------- */
+.btn, .btn-sm, .ab-btn, .ap-btn, .ap-tab, .find-btn, .ai-btn, .icon-btn, .user-chip, .menu-item, .co-opt,
+.field-search, .ap-find, .rp-co-pick select, .chip-missing,
+input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea,
+.field input, .field select, .pager select, .pfield input, .pfield select, .pfield textarea, .cfield input, .cfield select {
+  border-radius: var(--r-ctl);
+}
+.ap-tab.on::after { border-radius: 2px; }
+.btn-secondary, .field input, .field select, .field-search, .pfield input, .pfield select, .pfield textarea {
+  background: rgba(255, 255, 255, .78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+:root[data-theme='dark'] .btn-secondary, :root[data-theme='dark'] .field input, :root[data-theme='dark'] .field select,
+:root[data-theme='dark'] .field-search, :root[data-theme='dark'] .pfield input, :root[data-theme='dark'] .pfield select, :root[data-theme='dark'] .pfield textarea {
+  background: rgba(10, 20, 42, .6); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* Browsers without backdrop blur: fall back to solid surfaces */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .card, .ap, .action-bar, .rec-summary, .rp-summary, .setup, .topbar.glass-bar, .nav.glass-panel, .wb.glass-panel { background: var(--surface); }
+  .glass, .popover, .palette, .menu, .head-menu, .rp-dialog, .ai-panel, .toast { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .card, .ap, .action-bar, .rec-summary, .rp-summary, .setup, .topbar.glass-bar, .nav.glass-panel, .wb.glass-panel,
+  .glass, .popover, .palette, .menu, .head-menu, .rp-dialog, .ai-panel, .toast { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
