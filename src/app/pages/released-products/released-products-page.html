@@ -114,7 +114,7 @@
           <div class="ftab card" [class.open]="isOpen(s.id)" [class.has-error]="sectionErrors().has(s.id)" [id]="'rps-' + s.id">
             <button type="button" class="ftab-head" (click)="toggle(s.id)" [attr.aria-expanded]="isOpen(s.id)" [attr.aria-controls]="'rpb-' + s.id">
               <inf-icon class="ftab-chev" name="chevron-right" [size]="15" />
-              <h2><span class="rp-no">{{ s.no }}</span>{{ s.title }}</h2>
+              <h2>{{ s.title }}</h2>
               @if (missingBySection().get(s.id); as n) { <span class="rule-tag on" [attr.title]="n + ' mandatory field' + (n === 1 ? '' : 's') + ' to complete before submitting'">{{ n }} to complete</span> }
               @if (sectionErrors().get(s.id); as n) { <span class="ftab-err"><inf-icon name="alert" [size]="13" />{{ n }} to fix</span> }
               @else if (!isOpen(s.id)) { <span class="ftab-summary">@for (v of summary(s.id); track $index) {<span>{{ v }}</span>}</span> }
