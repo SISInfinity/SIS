@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
@@ -12,6 +12,7 @@ import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP, pageIcon } from '../core/registry';
 import { copyLink, defaultPane } from '../core/default-pane';
+import { PinService, trackHeight } from '../core/pin.service';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
 import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
@@ -45,6 +46,13 @@ export class RecordPage {
   private perms = inject(PermissionsService);
   protected canChange = computed(() => this.perms.canChange(this.moduleId(), this.pageId()));
   private wb = inject(WorkbenchService);
+  /** Pinned header and record details (shared by every master and transaction record). */
+  protected pins = inject(PinService);
+  private pinState = this.pins.for('pages', () => false);
+  protected pinned = this.pinState.header;
+  protected itemsPinned = this.pinState.items;
+  protected apH = signal(0);
+  private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
 
   protected mod = computed(() => MODULE_MAP.get(this.moduleId()));
   protected page = computed(() => this.mod()?.pages.find((p) => p.id === this.pageId()));
@@ -119,6 +127,8 @@ export class RecordPage {
   protected dest = computed(() => this.isNew() ? null : destinationFor(['m', this.moduleId(), this.pageId(), this.recordId()], String(this.record()?.[this.page()?.titleKey ?? ''] ?? '')));
 
   constructor() {
+    const destroy = inject(DestroyRef);
+    trackHeight(() => this.paneEl()?.nativeElement as HTMLElement | undefined, (h) => this.apH.set(h), (fn) => destroy.onDestroy(fn));
     effect(() => {
       const m = this.moduleId(); const p = this.pageId(); const id = this.recordId();
       if (!this.page()) { this.loading.set(false); this.missing.set(true); return; }
@@ -240,6 +250,8 @@ export class RecordPage {
       case 'favorite': { const d = this.dest(); if (d) { this.wb.toggleFavorite(d); this.toast.show(this.wb.isFavorite(d.key) ? 'Added to favorites.' : 'Removed from favorites.'); } break; }
       case 'copy-link': copyLink((m) => this.toast.show(m)); break;
       case 'print': window.print(); break;
+      case 'pin': this.pins.toggleHeader('pages', false); break;
+      case 'pin-items': this.pins.toggleItems('pages', false, this.page()?.noun); break;
       case 'refresh':
         if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
         this.data.loadRecord(this.moduleId(), this.pageId(), this.recordId()).then((r) => r && this.bind(r));

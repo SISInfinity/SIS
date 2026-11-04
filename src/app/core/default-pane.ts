@@ -47,6 +47,9 @@ export function defaultPane(mod: ModuleDef, page: PageDef): PaneTab[] {
     { name: 'Page', actions: [
       { label: 'Refresh', icon: 'refresh', run: 'refresh' },
       { label: 'Add to favorites', icon: 'star', run: 'favorite' },
+      { label: 'Pin or unpin header', icon: 'pin', run: 'pin' },
+      { label: 'Pin or unpin column titles', icon: 'columns', run: 'pin-items', on: 'list' },
+      { label: 'Pin or unpin details', icon: 'pin', run: 'pin-items', on: 'record' },
     ] },
     { name: 'Share', actions: [
       { label: 'Copy link', icon: 'endpoint', run: 'copy-link' },

@@ -1,3 +1,4 @@
+import { PinService } from '../../core/pin.service';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -69,6 +70,9 @@ export type BrandImage = keyof typeof IMAGE_RULES;
 export class CompanyPage {
   readonly recordId = input<string | undefined>();
 
+  /** Pinned header (shared with every master and transaction record). */
+  protected pins = inject(PinService);
+  protected pinned = this.pins.for('pages', () => false).header;
   private data = inject(DataService);
   protected companies = inject(CompanyService);
   private router = inject(Router);

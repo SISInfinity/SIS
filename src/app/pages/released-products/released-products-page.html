@@ -1,9 +1,13 @@
-<div class="page page-company page-released page-flush" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()">
+<div class="page page-company page-released page-flush" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()" [class.items-pinned]="itemsPinned()" [class.items-free]="!itemsPinned()" [style.--ap-h.px]="pinned() ? apH() : 0">
   @if (listMode()) { <h1 class="sr-only">Released Products</h1> }
 
   @if (listMode()) {
     <!-- Product list -->
     <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
+      <button apEnd type="button" class="ab-btn ab-icon ab-pin-items" [class.on]="itemsPinned()" (click)="toggleItemsPin()" [attr.aria-pressed]="itemsPinned()"
+        [attr.aria-label]="itemsPinned() ? 'Unpin the filter bar and column titles' : 'Pin the filter bar and column titles'" [attr.title]="itemsPinned() ? 'Filter bar and column titles pinned. Click to unpin.' : 'Pin the filter bar and column titles'">
+        <inf-icon name="columns" [size]="16" />
+      </button>
       <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="togglePin()" [attr.aria-pressed]="pinned()"
         [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'">
         <inf-icon name="pin" [size]="16" />
@@ -61,6 +65,10 @@
               @if (!isNew()) { <inf-status [value]="d.lifecycleStatus" /> }
               @if (editing()) { <span class="mode-chip"><i></i>{{ isNew() ? 'Creating' : 'Editing' }}</span> }
               @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
+              <button type="button" class="ab-btn ab-icon ab-pin-items rp-sum-pin" [class.on]="itemsPinned()" (click)="toggleItemsPin()" [attr.aria-pressed]="itemsPinned()"
+                [attr.aria-label]="itemsPinned() ? 'Unpin the product details' : 'Pin the product details'" [attr.title]="itemsPinned() ? 'Product details pinned under the header. Click to unpin.' : 'Pin the product details under the header'">
+                <inf-icon name="pin" [size]="15" />
+              </button>
             </div>
             <div class="rp-tags">
               @if (d.itemCategoryCode) { <span class="chip">{{ d.itemCategoryCode }} · {{ categoryName(d.itemCategoryCode) }}</span> }

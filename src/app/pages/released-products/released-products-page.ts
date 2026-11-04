@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { BreadcrumbService, pageTrail } from '../../core/breadcrumb.service';
@@ -21,6 +21,7 @@ import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
 import { ColumnDef, Row } from '../../core/models';
 import { DataGridComponent } from '../../shared/data-grid';
 import { ActionPaneComponent, type PaneContext } from '../../shared/action-pane';
+import { PinService, trackHeight } from '../../core/pin.service';
 import type { PaneAction, PaneTab } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { ToastService } from '../../core/toast.service';
@@ -339,7 +340,9 @@ export class ReleasedProductsPage {
 
   constructor() {
     if (!this.company()) this.company.set(this.defaultCompany);
-    this.loadPins();
+    // Track the command bar's height (it changes with the ribbon and between list and product).
+    const destroy = inject(DestroyRef);
+    trackHeight(() => this.paneEl()?.nativeElement as HTMLElement | undefined, (h) => this.apH.set(h), (fn) => destroy.onDestroy(fn));
     // Switching company in the header switches the list too.
     effect(() => {
       const co = this.session.companyCode();
@@ -439,8 +442,11 @@ export class ReleasedProductsPage {
     const d = this.draft();
     if (d?.scheduledStatus) steps.push({ label: 'Cancel scheduled change', icon: 'x', run: 'cancel-schedule', on: R, changes: true, needsRecord: true });
     const pin: PaneAction = { label: this.pinned() ? 'Unpin header' : 'Pin header', icon: 'pin', run: 'pin' };
+    const items: PaneAction = this.listMode()
+      ? { label: this.itemsPinned() ? 'Unpin column titles' : 'Pin column titles', icon: 'columns', run: 'pin-items' }
+      : { label: this.itemsPinned() ? 'Unpin product details' : 'Pin product details', icon: 'pin', run: 'pin-items', on: R };
     return PANE_TABS.map((t) => t.name === 'General' ? { ...t, groups: t.groups.map((g) => g.name === 'Lifecycle' ? { ...g, actions: steps } : g) }
-      : t.name === 'Options' ? { ...t, groups: t.groups.map((g) => g.name === 'Page' ? { ...g, actions: [...g.actions, pin] } : g) } : t);
+      : t.name === 'Options' ? { ...t, groups: t.groups.map((g) => g.name === 'Page' ? { ...g, actions: [...g.actions, pin, items] } : g) } : t);
   });
   /** Always-visible commands. */
   protected paneQuick = computed<PaneAction[]>(() => {
@@ -493,6 +499,7 @@ export class ReleasedProductsPage {
         this.releaseTo.set(this.releaseTargets()[0].code); this.releaseOpen.set(true); break;
       case 'cancel-schedule': this.cancelSchedule(); break;
       case 'pin': this.togglePin(); break;
+      case 'pin-items': this.toggleItemsPin(); break;
       case 'missing':
         if (this.complete().missing.length) this.goToMissing(); else this.toast.show('All mandatory fields are filled in.', 'success');
         break;
@@ -764,21 +771,22 @@ export class ReleasedProductsPage {
   /* ---------------- sections ---------------- */
   isOpen(id: SectionId) { return this.open().has(id); }
   toggle(id: SectionId) { const n = new Set(this.open()); n.has(id) ? n.delete(id) : n.add(id); this.open.set(n); }
-  /* ---------------- pinned header ---------------- */
-  /** The header (command bar) stays on top while scrolling. Set separately for the list and a product, remembered per user. */
-  private pins = signal<{ list: boolean; record: boolean }>({ list: true, record: true });
-  protected pinned = computed(() => this.pins()[this.listMode() ? 'list' : 'record']);
-  private pinKey = () => `${this.session.scope()}.rp.pinned`;
-  private loadPins() {
-    try { const v = JSON.parse(localStorage.getItem(this.pinKey()) ?? 'null'); if (v && typeof v.list === 'boolean' && typeof v.record === 'boolean') this.pins.set(v); } catch { /* storage unavailable */ }
-  }
-  togglePin() {
-    const which = this.listMode() ? 'list' : 'record';
-    const next = { ...this.pins(), [which]: !this.pins()[which] };
-    this.pins.set(next);
-    try { localStorage.setItem(this.pinKey(), JSON.stringify(next)); } catch { /* storage unavailable */ }
-    this.toast.show(next[which] ? 'Header pinned. It stays on top while you scroll.' : 'Header unpinned. It scrolls with the page.');
-  }
+  /* ---------------- pinned header and header items ---------------- */
+  /**
+   * Two pins per view, remembered per user:
+   *  - header: the command bar stays on top while scrolling;
+   *  - items: in the list, the filter bar and column titles stay in view (the table scrolls inside itself);
+   *    in a product, the summary (name, status, key values, completeness) stays under the command bar.
+   */
+  private pinSvc = inject(PinService);
+  private pinState = this.pinSvc.for('rp', () => this.listMode());
+  protected pinned = this.pinState.header;
+  protected itemsPinned = this.pinState.items;
+  togglePin() { this.pinSvc.toggleHeader('rp', this.listMode()); }
+  toggleItemsPin() { this.pinSvc.toggleItems('rp', this.listMode(), 'product'); }
+  /** Height of the command bar, so pinned product details sit right under a pinned header. */
+  protected apH = signal(0);
+  private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
 
   toggleAll() { this.open.set(this.allOpen() ? new Set() : new Set(this.visibleSections().map((s) => s.id))); }
   goTo(id: SectionId, key?: string) {

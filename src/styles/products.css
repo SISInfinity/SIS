@@ -260,15 +260,29 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 
 /* ---- Pinned header (Released Products list and product) ---- */
 /* The pane's host element is what sticks (the inner bar can only stick inside its host) */
-.page-released inf-action-pane { display: block; }
-.page-released.hdr-pinned > inf-action-pane { position: sticky; top: 0; z-index: 8; }
-.page-released.hdr-free .ap { position: relative; }
-/* Unpinned list: the whole page scrolls (the grid no longer scrolls inside itself), so the header scrolls away */
-.page-released.hdr-free .rp-grid-card .grid-scroll { max-height: none; }
+.page-flush inf-action-pane { display: block; }
+.page-flush.hdr-pinned > inf-action-pane, .page-flush.hdr-pinned > .action-bar { position: sticky; top: 0; z-index: 8; }
+.page-flush.hdr-free .ap, .page-flush.hdr-free > .action-bar { position: relative; }
+/* Unpinned column titles: the whole page scrolls (the table no longer scrolls inside itself), so the titles scroll away */
+.page-flush.items-free > .grid-card .grid-scroll { max-height: none; }
 .ab-pin.on { color: var(--accent-ink); background: var(--accent-soft); }
 .ab-pin.on inf-icon { transform: rotate(-30deg); }
 .ab-pin inf-icon { transition: transform var(--t-fast); }
 .ap-bar > .ab-pin { margin-left: auto; flex: none; }
 .ap-bar > .ab-pin + .ab-btn { margin-left: 2px; }
 /* A pinned header floats over content, so it uses the more opaque glass to stay readable */
-.page-released.hdr-pinned > inf-action-pane .ap { background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: var(--glass-hl), 0 10px 24px -14px rgba(16, 32, 64, .35); }
+.page-flush.hdr-pinned > inf-action-pane .ap, .page-flush.hdr-pinned > .action-bar { background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: var(--glass-hl), 0 10px 24px -14px rgba(16, 32, 64, .35); }
+
+/* ---- Pinned header items ---- */
+.ap-bar > .ab-pin-items { margin-left: auto; flex: none; }
+.ap-bar > .ab-pin-items + .ab-pin { margin-left: 2px; }
+.ab-pin-items.on { color: var(--accent-ink); background: var(--accent-soft); }
+/* Product details stay right under the command bar (or at the top when the bar is unpinned) */
+.page-flush.items-pinned .rp-summary, .page-flush.items-pinned .rec-summary { position: sticky; top: var(--ap-h, 0px); z-index: 7; background: color-mix(in srgb, var(--surface) 96%, transparent); box-shadow: var(--glass-hl), 0 10px 24px -14px rgba(16, 32, 64, .35); }
+.rp-sum-pin, .rs-pin { margin-left: auto; height: 28px; align-self: center; }
+.rp-sum-pin inf-icon, .rs-pin inf-icon { transition: transform var(--t-fast); }
+.rp-sum-pin.on inf-icon, .rs-pin.on inf-icon { transform: rotate(-30deg); }
+/* Pinned list: the table fills the window below the bar so the column titles stay in view */
+.page-flush.items-pinned > .grid-card .grid-scroll { max-height: calc(100dvh - var(--bar-h) - var(--ap-h, 0px) - 236px); min-height: 200px; }
+.action-bar > .ab-pin { flex: none; margin-left: 4px; }
+.ab-pin.on { color: var(--accent-ink); background: var(--accent-soft); }

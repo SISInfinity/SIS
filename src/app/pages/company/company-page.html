@@ -1,4 +1,4 @@
-<div class="page page-company page-flush">
+<div class="page page-company page-flush" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()">
   <inf-page-header [crumbs]="crumbs()" [title]="isNew() ? 'New company' : (draft()?.name ?? 'Company')" [bare]="true" />
 
   <!-- Action bar -->
@@ -33,6 +33,8 @@
       </span>
     }
     <span class="ab-hint muted">@if (!canChange()) {Only a Super Admin can change companies} @else if (!editing()) {Press <kbd>F2</kbd> to edit} @else {<kbd>Ctrl</kbd> <kbd>S</kbd> to {{ isNew() ? 'create' : 'save' }}}</span>
+    <button type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="pins.toggleHeader('pages', false)" [attr.aria-pressed]="pinned()"
+      [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'"><inf-icon name="pin" [size]="16" /></button>
   </div>
 
   @if (pending()) {
