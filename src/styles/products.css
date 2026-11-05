@@ -286,3 +286,14 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 .page-flush.items-pinned > .grid-card .grid-scroll { max-height: calc(100dvh - var(--bar-h) - var(--ap-h, 0px) - 236px); min-height: 200px; }
 .action-bar > .ab-pin { flex: none; margin-left: 4px; }
 .ab-pin.on { color: var(--accent-ink); background: var(--accent-soft); }
+
+/* ---- Released Products: tabs always frozen; the options under a tab (ribbon) can be pinned ---- */
+.ap-ribbon-pin {
+  margin: 6px 6px 0 auto; align-self: flex-start; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-ctl, 10px);
+  color: var(--text-3); background: transparent; transition: color var(--t-fast), background var(--t-fast);
+}
+.ap-ribbon-pin:hover { color: var(--text); background: var(--surface-2); }
+.ap-ribbon-pin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ap-ribbon-pin.on { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.ap-ribbon-pin inf-icon { transition: transform var(--t-fast); }
+.ap-ribbon-pin.on inf-icon { transform: rotate(-30deg); }

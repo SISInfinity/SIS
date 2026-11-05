@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { BreadcrumbService, pageTrail } from '../../core/breadcrumb.service';
@@ -343,6 +343,26 @@ export class ReleasedProductsPage {
     // Track the command bar's height (it changes with the ribbon and between list and product).
     const destroy = inject(DestroyRef);
     trackHeight(() => this.paneEl()?.nativeElement as HTMLElement | undefined, (h) => this.apH.set(h), (fn) => destroy.onDestroy(fn));
+    // Watch scrolling: past 120px unpinned options hide (they come back near the top).
+    afterNextRender(() => {
+      const c = document.getElementById('canvas');
+      if (!c) return;
+      let raf = 0;
+      const onScroll = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          // The list's table can scroll inside itself, so count that too.
+          const y = c.scrollTop + (this.listMode() ? (c.querySelector('.rp-grid-card .grid-scroll')?.scrollTop ?? 0) : 0);
+          if (y > 120 && !this.scrolled()) this.scrolled.set(true);
+          else if (y < 8 && this.scrolled()) this.scrolled.set(false);
+          this.scrollTick.update((n) => n + 1);
+        });
+      };
+      // Scroll events don't bubble: listen in the capture phase to hear the page and the table.
+      c.addEventListener('scroll', onScroll, { passive: true, capture: true });
+      destroy.onDestroy(() => { c.removeEventListener('scroll', onScroll, { capture: true }); cancelAnimationFrame(raf); });
+    });
     // Switching company in the header switches the list too.
     effect(() => {
       const co = this.session.companyCode();
@@ -441,7 +461,7 @@ export class ReleasedProductsPage {
     const steps: PaneAction[] = this.transitions().map((t) => ({ label: t.label, icon: t.icon, run: `wf:${t.action}`, on: R, changes: true, needsRecord: true, danger: t.danger }));
     const d = this.draft();
     if (d?.scheduledStatus) steps.push({ label: 'Cancel scheduled change', icon: 'x', run: 'cancel-schedule', on: R, changes: true, needsRecord: true });
-    const pin: PaneAction = { label: this.pinned() ? 'Unpin header' : 'Pin header', icon: 'pin', run: 'pin' };
+    const pin: PaneAction = { label: this.pinned() ? 'Unpin options' : 'Pin options', icon: 'pin', run: 'pin' };
     const items: PaneAction = this.listMode()
       ? { label: this.itemsPinned() ? 'Unpin column titles' : 'Pin column titles', icon: 'columns', run: 'pin-items' }
       : { label: this.itemsPinned() ? 'Unpin product details' : 'Pin product details', icon: 'pin', run: 'pin-items', on: R };
@@ -782,7 +802,11 @@ export class ReleasedProductsPage {
   private pinState = this.pinSvc.for('rp', () => this.listMode());
   protected pinned = this.pinState.header;
   protected itemsPinned = this.pinState.items;
-  togglePin() { this.pinSvc.toggleHeader('rp', this.listMode()); }
+  /** The tabs are always frozen; this pins the options under the open tab (on by default). */
+  togglePin() { this.pinSvc.toggleRibbon('rp', this.listMode()); }
+  /** Page scroll, so unpinned options can hide while scrolling. */
+  protected scrolled = signal(false);
+  protected scrollTick = signal(0);
   toggleItemsPin() { this.pinSvc.toggleItems('rp', this.listMode(), 'product'); }
   /** Height of the command bar, so pinned product details sit right under a pinned header. */
   protected apH = signal(0);

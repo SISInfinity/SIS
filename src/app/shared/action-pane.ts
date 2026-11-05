@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { PaneAction, PaneTab } from '../core/models';
 import { readPref, writePref } from '../core/storage';
 import { IconComponent } from './icon';
@@ -54,6 +54,7 @@ export interface PaneContext {
       @if (showRibbon()) {
         <div class="ap-ribbon" id="ap-panel" [attr.role]="query() ? 'region' : 'tabpanel'"
           [attr.aria-labelledby]="query() ? null : 'ap-tab-' + active()" [attr.aria-label]="query() ? 'Commands matching ' + query() : null">
+          <div class="ap-ribbon-scroll">
           @if (query()) {
             @if (matches().length) {
               <div class="ap-group">
@@ -83,6 +84,14 @@ export interface PaneContext {
               </div>
             }
           }
+          </div>
+          @if (ribbonPinnable()) {
+            <button type="button" class="ap-ribbon-pin" [class.on]="ribbonPinned()" (click)="ribbonPin.emit()" [attr.aria-pressed]="ribbonPinned()"
+              [attr.aria-label]="ribbonPinned() ? 'Unpin these options' : 'Pin these options'"
+              [attr.title]="ribbonPinned() ? 'Pinned: these options stay open while you scroll. Click to unpin.' : 'Unpinned: these options hide while you scroll. Click to pin.'">
+              <inf-icon name="pin" [size]="15" />
+            </button>
+          }
         </div>
       }
     </div>`,
@@ -97,11 +106,27 @@ export class ActionPaneComponent {
   /** Shows the Find a command box. */
   readonly findable = input(true);
   readonly act = output<PaneAction>();
+  /** Shows a pin on the ribbon so the page can keep it open, or let it hide, while scrolling. */
+  readonly ribbonPinnable = input(false);
+  readonly ribbonPinned = input(true);
+  /** True while the page is scrolled and the ribbon is unpinned: the ribbon hides, the tabs stay. */
+  readonly autoHide = input(false);
+  /** Changes on every scroll movement; a ribbon opened from a tab while hidden folds away again. */
+  readonly scrollTick = input(0);
+  readonly ribbonPin = output<void>();
+  /** A tab was clicked while the ribbon was hidden by scrolling: show it until the next scroll. */
+  private peek = signal(false);
+  private peekAt = 0;
 
   protected active = signal(0);
   protected open = signal(readPref<boolean>('actionPane.open', true));
   protected query = signal('');
-  protected showRibbon = computed(() => !!this.query() || this.open());
+  protected showRibbon = computed(() => !!this.query() || (this.open() && (!this.autoHide() || this.peek())));
+  constructor() {
+    // Scrolling folds a peeked ribbon away again. Ignore the first moment after opening it: showing
+    // the ribbon changes the bar's height and the browser nudges the scroll position to compensate.
+    effect(() => { this.scrollTick(); this.autoHide(); untracked(() => { if (Date.now() - this.peekAt > 600) this.peek.set(false); }); });
+  }
 
   private fits = (a: PaneAction) => (!a.on || a.on === this.context().mode) && (!a.changes || this.context().canChange);
   protected visibleQuick = computed(() => this.quick().filter(this.fits));
@@ -126,6 +151,7 @@ export class ActionPaneComponent {
   }
 
   pick(i: number) {
+    if (this.autoHide() && !this.peek()) { this.active.set(i); this.peekAt = Date.now(); this.peek.set(true); if (!this.open()) this.setOpen(true); return; }
     if (i === this.active() && this.open()) this.setOpen(false);
     else { this.active.set(i); this.setOpen(true); }
   }

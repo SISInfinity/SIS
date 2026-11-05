@@ -1,16 +1,12 @@
-<div class="page page-company page-released page-flush" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()" [class.items-pinned]="itemsPinned()" [class.items-free]="!itemsPinned()" [style.--ap-h.px]="pinned() ? apH() : 0">
+<div class="page page-company page-released page-flush" [class.hdr-pinned]="true" [class.ribbon-free]="!pinned()" [class.items-pinned]="itemsPinned()" [class.items-free]="!itemsPinned()" [style.--ap-h.px]="apH()">
   @if (listMode()) { <h1 class="sr-only">Released Products</h1> }
 
   @if (listMode()) {
     <!-- Product list -->
-    <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
+    <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" [ribbonPinnable]="true" [ribbonPinned]="pinned()" [autoHide]="!pinned() && scrolled()" [scrollTick]="scrollTick()" (ribbonPin)="togglePin()" (act)="act($event)">
       <button apEnd type="button" class="ab-btn ab-icon ab-pin-items" [class.on]="itemsPinned()" (click)="toggleItemsPin()" [attr.aria-pressed]="itemsPinned()"
         [attr.aria-label]="itemsPinned() ? 'Unpin the filter bar and column titles' : 'Pin the filter bar and column titles'" [attr.title]="itemsPinned() ? 'Filter bar and column titles pinned. Click to unpin.' : 'Pin the filter bar and column titles'">
         <inf-icon name="columns" [size]="16" />
-      </button>
-      <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="togglePin()" [attr.aria-pressed]="pinned()"
-        [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'">
-        <inf-icon name="pin" [size]="16" />
       </button>
     </inf-action-pane>
     <div class="card card-flush grid-card rp-grid-card">
@@ -18,7 +14,7 @@
     </div>
   } @else {
   <!-- Action pane: main commands, then Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup and Options -->
-  <inf-action-pane label="Released product" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" (act)="act($event)">
+  <inf-action-pane label="Released product" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" [ribbonPinnable]="true" [ribbonPinned]="pinned()" [autoHide]="!pinned() && scrolled()" [scrollTick]="scrollTick()" (ribbonPin)="togglePin()" (act)="act($event)">
     <div apStart class="ap-nav" role="group" aria-label="Navigate">
       <button type="button" class="ab-btn" (click)="backToList()" title="Back to the product list"><inf-icon name="chevron-left" [size]="16" /><span>All products</span></button>
       @if (!isNew() && position().i >= 0) {
@@ -28,10 +24,6 @@
       }
       <span class="ap-sep" aria-hidden="true"></span>
     </div>
-    <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="togglePin()" [attr.aria-pressed]="pinned()"
-      [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'">
-      <inf-icon name="pin" [size]="16" />
-    </button>
     <button apEnd type="button" class="ab-btn ab-icon" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
       [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
       <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />

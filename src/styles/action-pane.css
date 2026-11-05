@@ -69,3 +69,6 @@
   .ap-tabs { flex-basis: 100%; order: 2; }
   .record-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Ribbon content scrolls sideways on its own; anything after it (the pin) keeps its place */
+.ap-ribbon:has(> .ap-ribbon-scroll) { overflow: hidden; padding: 0; }
+.ap-ribbon-scroll { display: flex; align-items: stretch; flex: 1 1 auto; min-width: 0; padding: 6px 4px 4px; overflow-x: auto; }
