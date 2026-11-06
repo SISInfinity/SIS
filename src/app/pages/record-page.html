@@ -7,11 +7,13 @@
       @else { <a class="btn btn-primary" routerLink="/">Go to Home</a> }
     </div>
   } @else if (page(); as p) {
-    <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)">
+    <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" [pins]="pinOptions()" (pinToggle)="pinToggle($event)" (act)="run($event)">
       <a apStart class="ab-btn" [routerLink]="['/m', moduleId(), pageId()]" [attr.title]="'All ' + p.name.toLowerCase()"><inf-icon name="chevron-left" [size]="16" /><span>All {{ p.name.toLowerCase() }}</span></a>
       <span apStart class="ap-sep" aria-hidden="true"></span>
-      <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="pins.toggleHeader('pages', false)" [attr.aria-pressed]="pinned()"
-        [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'"><inf-icon name="pin" [size]="16" /></button>
+      <button apEnd type="button" class="ab-btn ab-icon ap-expand" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
+        [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
+        <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
+      </button>
     </inf-action-pane>
     <inf-page-header [crumbs]="crumbs()" [title]="loading() ? p.name : heading()" [bare]="true" />
     <!-- Summary: what this record is, then its key values -->
@@ -27,8 +29,6 @@
             @if (isNew()) { <span class="mode-chip"><i></i>Creating</span> }
             @if (dirty()) { <span class="dirty-flag"><i></i>Unsaved changes</span> }
           }
-          <button type="button" class="ab-btn ab-icon rs-pin" [class.on]="itemsPinned()" (click)="pins.toggleItems('pages', false, p.noun)" [attr.aria-pressed]="itemsPinned()"
-            [attr.aria-label]="itemsPinned() ? 'Unpin the ' + p.noun + ' details' : 'Pin the ' + p.noun + ' details'" [attr.title]="itemsPinned() ? 'Details pinned under the header. Click to unpin.' : 'Pin the details under the header'"><inf-icon name="pin" [size]="15" /></button>
           <span class="rs-sub muted">{{ p.name }} · {{ mod()!.name }}@if (savedAt()) { · saved today at {{ savedAt() }}}</span>
         </div>
       </div>

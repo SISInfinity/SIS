@@ -10,25 +10,20 @@ import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
-import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
+import { type PinOption, ActionPaneComponent, PaneContext } from '../shared/action-pane';
 import { defaultPane, copyLink } from '../core/default-pane';
 import { DataGridComponent } from '../shared/data-grid';
-import { IconComponent } from '../shared/icon';
 import { PinService, trackHeight } from '../core/pin.service';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
 
 /** List page: one template for every entity in every module. */
 @Component({
   selector: 'inf-list-page',
-  imports: [RouterLink, IconComponent, PageHeaderComponent, DataGridComponent, ActionPaneComponent],
+  imports: [RouterLink, PageHeaderComponent, DataGridComponent, ActionPaneComponent],
   template: `
     @if (page(); as p) {
       <div class="page page-list page-flush has-pane" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()" [class.items-pinned]="itemsPinned()" [class.items-free]="!itemsPinned()" [style.--ap-h.px]="pinned() ? apH() : 0">
-        <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)">
-          <button apEnd type="button" class="ab-btn ab-icon ab-pin-items" [class.on]="itemsPinned()" (click)="pins.toggleItems('pages', true)" [attr.aria-pressed]="itemsPinned()"
-          [attr.aria-label]="itemsPinned() ? 'Unpin the filter bar and column titles' : 'Pin the filter bar and column titles'" [attr.title]="itemsPinned() ? 'Filter bar and column titles pinned. Click to unpin.' : 'Pin the filter bar and column titles'"><inf-icon name="columns" [size]="16" /></button>
-          <button apEnd type="button" class="ab-btn ab-icon ab-pin" [class.on]="pinned()" (click)="pins.toggleHeader('pages', true)" [attr.aria-pressed]="pinned()"
-          [attr.aria-label]="pinned() ? 'Unpin the header' : 'Pin the header'" [attr.title]="pinned() ? 'Header pinned: stays on top while you scroll. Click to unpin.' : 'Pin the header so it stays on top while you scroll'"><inf-icon name="pin" [size]="16" /></button>
+        <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" [pins]="pinOptions()" (pinToggle)="pinToggle($event)" (act)="run($event)">
         </inf-action-pane>
         <inf-page-header [crumbs]="crumbs()" [title]="p.name" [bare]="true" />
         <div class="card card-flush grid-card">
@@ -69,6 +64,11 @@ export class ListPage {
   private pinState = this.pins.for('pages', () => true);
   protected pinned = this.pinState.header;
   protected itemsPinned = this.pinState.items;
+  protected pinOptions = computed<PinOption[]>(() => [
+    { id: 'header', label: 'Header', hint: 'The command bar and tabs stay on top while you scroll.', on: this.pinned() },
+    { id: 'items', label: 'Filter bar and column titles', hint: 'Stay in view while the list scrolls.', on: this.itemsPinned() },
+  ]);
+  pinToggle(id: string) { if (id === 'header') this.pins.toggleHeader('pages', true); else this.pins.toggleItems('pages', true); }
   protected apH = signal(0);
   private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
   protected crumbs = computed<Crumb[]>(() => {

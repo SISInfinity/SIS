@@ -21,8 +21,6 @@ export function defaultPane(mod: ModuleDef, page: PageDef): PaneTab[] {
         { label: 'Delete', icon: 'trash', run: 'delete', needsRecord: true, changes: true, danger: true },
       ] },
       { name: 'View', actions: [
-        { label: 'Expand all', icon: 'expand-all', run: 'expand', on: R },
-        { label: 'Collapse all', icon: 'collapse-all', run: 'collapse', on: R },
         { label: `All ${page.name.toLowerCase()}`, icon: 'chevron-left', run: 'close', on: R },
         { label: 'Export to Excel', icon: 'download', run: 'export', on: 'list' },
       ] },

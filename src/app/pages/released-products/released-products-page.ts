@@ -20,7 +20,7 @@ import { type PendingDoc, ProductError, type ReleasedSummary, ReleasedProductSer
 import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
 import { ColumnDef, Row } from '../../core/models';
 import { DataGridComponent } from '../../shared/data-grid';
-import { ActionPaneComponent, type PaneContext } from '../../shared/action-pane';
+import { ActionPaneComponent, type PaneContext, type PinOption } from '../../shared/action-pane';
 import { PinService, trackHeight } from '../../core/pin.service';
 import type { PaneAction, PaneTab } from '../../core/models';
 import { SessionService } from '../../core/session.service';
@@ -180,8 +180,6 @@ const PANE_TABS: PaneTab[] = [
   { name: 'Options', groups: [
     { name: 'Page', actions: [
       { label: 'Refresh', icon: 'refresh', run: 'refresh' },
-      { label: 'Expand all', icon: 'expand-all', run: 'expand', on: R },
-      { label: 'Collapse all', icon: 'collapse-all', run: 'collapse', on: R },
     ] },
     { name: 'Share', actions: [
       { label: 'Copy link', icon: 'endpoint', run: 'copy-link', on: R },
@@ -803,6 +801,14 @@ export class ReleasedProductsPage {
   protected pinned = this.pinState.header;
   protected itemsPinned = this.pinState.items;
   /** The tabs are always frozen; this pins the options under the open tab (on by default). */
+  /** The Pin menu in the command bar (the tabs themselves are always frozen). */
+  protected pinOptions = computed<PinOption[]>(() => [
+    { id: 'ribbon', label: 'Options under the tabs', hint: 'Pinned: stay open while you scroll. Unpinned: hide once you scroll; the tabs stay.', on: this.pinned() },
+    this.listMode()
+      ? { id: 'items', label: 'Filter bar and column titles', hint: 'Stay in view while the product list scrolls.', on: this.itemsPinned() }
+      : { id: 'items', label: 'Product details', hint: 'Name, status and key values stay under the header.', on: this.itemsPinned() },
+  ]);
+  pinToggle(id: string) { if (id === 'ribbon') this.togglePin(); else this.toggleItemsPin(); }
   togglePin() { this.pinSvc.toggleRibbon('rp', this.listMode()); }
   /** Page scroll, so unpinned options can hide while scrolling. */
   protected scrolled = signal(false);

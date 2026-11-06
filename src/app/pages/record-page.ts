@@ -15,7 +15,7 @@ import { copyLink, defaultPane } from '../core/default-pane';
 import { PinService, trackHeight } from '../core/pin.service';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
-import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
+import { ActionPaneComponent, PaneContext, type PinOption } from '../shared/action-pane';
 import { DataGridComponent } from '../shared/data-grid';
 import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
@@ -51,6 +51,18 @@ export class RecordPage {
   private pinState = this.pins.for('pages', () => false);
   protected pinned = this.pinState.header;
   protected itemsPinned = this.pinState.items;
+  /** Expand all / Collapse all (icon in the tab row). */
+  private allNames = computed(() => [...this.sections().map((x) => x.name), ...this.related().map((g) => 'rel:' + g.page)]);
+  protected allOpen = computed(() => this.allNames().every((n) => !this.collapsed().has(n)));
+  toggleAll() { this.collapsed.set(this.allOpen() ? new Set(this.allNames()) : new Set()); }
+  protected pinOptions = computed<PinOption[]>(() => {
+    const noun = this.page()?.noun ?? 'record';
+    return [
+      { id: 'header', label: 'Header', hint: 'The command bar and tabs stay on top while you scroll.', on: this.pinned() },
+      { id: 'items', label: noun.charAt(0).toUpperCase() + noun.slice(1) + ' details', hint: 'Number, name, status and key values stay under the header.', on: this.itemsPinned() },
+    ];
+  });
+  pinToggle(id: string) { if (id === 'header') this.pins.toggleHeader('pages', false); else this.pins.toggleItems('pages', false, this.page()?.noun); }
   protected apH = signal(0);
   private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
 
