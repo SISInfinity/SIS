@@ -15,7 +15,8 @@
     "db:seed-file": "tsx scripts/generate-seed.ts",
     "db:setup": "tsx scripts/setup-db.ts",
     "db:reset": "tsx scripts/setup-db.ts --reset",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "db:views-file": "tsx scripts/generate-views.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

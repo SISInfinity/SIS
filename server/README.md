@@ -27,6 +27,8 @@ For production: `npm run build && NODE_ENV=production npm start`. Set `STATIC_DI
 |---|---|
 | `db/schema.sql` | Tables, keys, checks and indexes |
 | `db/seed.sql` | Sample data: 2 users, 20 modules, 117 pages, 6,502 records, 6 companies, product master lists and 22 released products (35 company releases). Regenerate with `npm run db:seed-file` after changing the registry |
+| `db/views.sql` | One typed view per page (117), schema `pages`, e.g. `pages.product_management__bom_mapping`: the JSONB rows of every list page as ordinary columns (numbers, dates and yes/no typed), plus Released Products (`product` + `product_company`) and Company. Regenerate with `npm run db:views-file` |
+| `db/infinity-full-schema.sql` | The whole database structure in one script: `schema.sql` followed by `views.sql`. Run on an empty database: `psql "$DATABASE_URL" -f db/infinity-full-schema.sql` |
 
 Tables:
 
