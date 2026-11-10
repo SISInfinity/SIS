@@ -181,7 +181,9 @@ The summary card shows the product's key values next to its name: base unit, sal
 
 On Released Products the menu holds **Options under the tabs** (the ribbon) and **Filter bar and column titles** / **Product details**; its tabs are always frozen.
 
-**Expand all / Collapse all** is a single icon button in the tab row on every record page, right after the tabs (no text).
+**Expand all / Collapse all** is a single icon button (no text) at the left of the tab row on every record page, before the first tab.
+
+**Options under the tabs (sub pane).** Right after the tabs on every page, two icon buttons control the options under the tabs: the arrow opens or closes them, and the pin keeps them open while you scroll (unpinned, they hide once you scroll and the tabs stay; the arrow brings them back). On Released Products the pin is the same setting as *Options under the tabs* in the Pin menu; elsewhere it is remembered on this device. The Pin menu now sits at the right end of the tab row.
 
 List and record views keep separate settings, remembered per user (`core/pin.service.ts`). Defaults: header pinned, column titles pinned, record details not pinned. Released Products keeps its own set; every other master and transaction page shares one. The Company page can pin its toolbar.
 

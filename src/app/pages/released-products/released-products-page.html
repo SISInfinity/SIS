@@ -20,7 +20,7 @@
       }
       <span class="ap-sep" aria-hidden="true"></span>
     </div>
-    <button apEnd type="button" class="ab-btn ab-icon ap-expand" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
+    <button apTabsStart type="button" class="ab-btn ab-icon ap-expand" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
       [attr.aria-label]="allOpen() ? 'Collapse all sections' : 'Expand all sections'" [attr.title]="allOpen() ? 'Collapse all' : 'Expand all'">
       <inf-icon [name]="allOpen() ? 'collapse-all' : 'expand-all'" [size]="16" />
     </button>

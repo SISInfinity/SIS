@@ -66,7 +66,7 @@
 @media (max-width: 640px) {
   .ap-bar { flex-wrap: wrap; }
   .ap-sep { display: none; }
-  .ap-tabs { flex-basis: 100%; order: 2; }
+  .ap-tabrow { flex-basis: 100%; order: 2; }
   .record-header { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 /* Ribbon content scrolls sideways on its own; anything after it (the pin) keeps its place */
@@ -99,3 +99,19 @@
 .ap-switch.on { background: var(--accent); border-color: var(--accent); }
 .ap-switch.on i { transform: translateX(14px); }
 @media (max-width: 640px) { .ap-pin-btn > span, .ap-pin-caret { display: none; } }
+
+/* Tab row: Expand/Collapse all (icon) on the left, the tabs, then the sub pane controls */
+.ap-tabrow { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.ap-tabrow > .ap-pin-wrap { margin-left: auto; flex: none; }
+.ap-tabrow > .ap-expand { flex: none; margin-right: 2px; }
+.ap-sub-ctl { display: inline-flex; align-items: center; gap: 2px; flex: none; padding-left: 4px; margin-left: 2px; border-left: 1px solid var(--border); }
+.ap-sub-ctl .ab-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+.ap-sub-pin inf-icon { transition: transform var(--t-fast); }
+.ap-sub-pin.on { color: var(--accent-ink); background: var(--accent-soft); }
+.ap-sub-pin.on inf-icon { transform: rotate(-30deg); }
+/* On narrower panes the Pin menu button goes icon-only so the bar stays on one row */
+.ap { container-type: inline-size; container-name: ap; }
+@container ap (max-width: 1000px) {
+  .ap-pin-btn > span { display: none; }
+  .ap-pin-btn { padding: 0 8px; gap: 2px; }
+}
