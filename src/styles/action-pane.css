@@ -115,3 +115,8 @@
   .ap-pin-btn > span { display: none; }
   .ap-pin-btn { padding: 0 8px; gap: 2px; }
 }
+/* Every tab's options open at the same height and spacing: icons on one line, labels always get two lines */
+.ap-btn { justify-content: flex-start; }
+.ap-btn > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-height: 2.5em; }
+.ap-ribbon-scroll { min-height: 92px; align-items: stretch; }
+.ap-ribbon-scroll > .ap-none { align-self: center; }

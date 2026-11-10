@@ -88,6 +88,7 @@ export interface PaneContext {
               <p class="ap-none">No command matches “{{ query() }}”.</p>
             }
           } @else {
+            @if (!groups().length) { <p class="ap-none">{{ context().mode === 'list' ? 'Open a record to use these commands.' : 'No commands here right now.' }}</p> }
             @for (g of groups(); track g.name) {
               <div class="ap-group">
                 <div class="ap-actions">

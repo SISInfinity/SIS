@@ -183,6 +183,8 @@ The summary card shows the product's key values next to its name: base unit, sal
 
 **Expand all / Collapse all** is a single icon button (no text) at the left of the tab row on every record page, before the first tab.
 
+Every tab's options open at the same height and spacing: icons on one line, labels always get two lines (longer labels are clipped), and a tab with nothing available shows a short note instead of an empty strip.
+
 **Options under the tabs (sub pane).** Right after the tabs on every page, two icon buttons control the options under the tabs: the arrow opens or closes them, and the pin keeps them open while you scroll (unpinned, they hide once you scroll and the tabs stay; the arrow brings them back). On Released Products the pin is also under *Options > Pin options* and is remembered per user, separately for the list and a product; elsewhere it is remembered on this device.
 
 **Released Products: frozen tabs, pinnable options.** On Released Products (list and product) the command bar with the tabs **Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup, Options** is always frozen at the top. The options under the open tab (the ribbon, e.g. Edit, Release to company, General, Classification … under *Product*) are pinned or unpinned with the pin next to the tabs (also *Options > Pin options*). Pinned (default), they stay open while you scroll; unpinned, they hide once you scroll down (the tabs stay) and come back near the top. Clicking a tab while they are hidden shows them until you scroll again. List and product keep separate settings, remembered per user.
