@@ -44,18 +44,10 @@ export class PinService {
     };
   }
 
-  toggleHeader(set: PinSet, list: boolean) {
-    this.flip(set, list ? 'list' : 'record', ['Header pinned. It stays on top while you scroll.', 'Header unpinned. It scrolls with the page.']);
-  }
   /** Released Products: its tabs are always frozen; this pins the options under the open tab (the ribbon). */
   toggleRibbon(set: PinSet, list: boolean) {
     this.flip(set, list ? 'list' : 'record', ['Options pinned. They stay open while you scroll.', 'Options unpinned. They hide while you scroll; the tabs stay.']);
   }
-  toggleItems(set: PinSet, list: boolean, noun = 'record') {
-    if (list) this.flip(set, 'listItems', ['Filter bar and column titles pinned.', 'Filter bar and column titles unpinned. They scroll with the list.']);
-    else this.flip(set, 'recordItems', [`${noun[0].toUpperCase() + noun.slice(1)} details pinned under the header.`, `${noun[0].toUpperCase() + noun.slice(1)} details unpinned. They scroll with the page.`]);
-  }
-
   private flip(set: PinSet, k: keyof Pins, msg: [string, string]) {
     const next = { ...this.sets()[set], [k]: !this.sets()[set][k] };
     this.sets.update((s) => ({ ...s, [set]: next }));

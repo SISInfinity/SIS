@@ -20,7 +20,7 @@ import { type PendingDoc, ProductError, type ReleasedSummary, ReleasedProductSer
 import { MODULE_MAP, TODAY, findPage } from '../../core/registry';
 import { ColumnDef, Row } from '../../core/models';
 import { DataGridComponent } from '../../shared/data-grid';
-import { ActionPaneComponent, type PaneContext, type PinOption } from '../../shared/action-pane';
+import { ActionPaneComponent, type PaneContext } from '../../shared/action-pane';
 import { PinService, trackHeight } from '../../core/pin.service';
 import type { PaneAction, PaneTab } from '../../core/models';
 import { SessionService } from '../../core/session.service';
@@ -460,11 +460,8 @@ export class ReleasedProductsPage {
     const d = this.draft();
     if (d?.scheduledStatus) steps.push({ label: 'Cancel scheduled change', icon: 'x', run: 'cancel-schedule', on: R, changes: true, needsRecord: true });
     const pin: PaneAction = { label: this.pinned() ? 'Unpin options' : 'Pin options', icon: 'pin', run: 'pin' };
-    const items: PaneAction = this.listMode()
-      ? { label: this.itemsPinned() ? 'Unpin column titles' : 'Pin column titles', icon: 'columns', run: 'pin-items' }
-      : { label: this.itemsPinned() ? 'Unpin product details' : 'Pin product details', icon: 'pin', run: 'pin-items', on: R };
     return PANE_TABS.map((t) => t.name === 'General' ? { ...t, groups: t.groups.map((g) => g.name === 'Lifecycle' ? { ...g, actions: steps } : g) }
-      : t.name === 'Options' ? { ...t, groups: t.groups.map((g) => g.name === 'Page' ? { ...g, actions: [...g.actions, pin, items] } : g) } : t);
+      : t.name === 'Options' ? { ...t, groups: t.groups.map((g) => g.name === 'Page' ? { ...g, actions: [...g.actions, pin] } : g) } : t);
   });
   /** Always-visible commands. */
   protected paneQuick = computed<PaneAction[]>(() => {
@@ -517,7 +514,6 @@ export class ReleasedProductsPage {
         this.releaseTo.set(this.releaseTargets()[0].code); this.releaseOpen.set(true); break;
       case 'cancel-schedule': this.cancelSchedule(); break;
       case 'pin': this.togglePin(); break;
-      case 'pin-items': this.toggleItemsPin(); break;
       case 'missing':
         if (this.complete().missing.length) this.goToMissing(); else this.toast.show('All mandatory fields are filled in.', 'success');
         break;
@@ -799,21 +795,12 @@ export class ReleasedProductsPage {
   private pinSvc = inject(PinService);
   private pinState = this.pinSvc.for('rp', () => this.listMode());
   protected pinned = this.pinState.header;
-  protected itemsPinned = this.pinState.items;
   /** The tabs are always frozen; this pins the options under the open tab (on by default). */
   /** The Pin menu in the command bar (the tabs themselves are always frozen). */
-  protected pinOptions = computed<PinOption[]>(() => [
-    { id: 'ribbon', label: 'Options under the tabs', hint: 'Pinned: stay open while you scroll. Unpinned: hide once you scroll; the tabs stay.', on: this.pinned() },
-    this.listMode()
-      ? { id: 'items', label: 'Filter bar and column titles', hint: 'Stay in view while the product list scrolls.', on: this.itemsPinned() }
-      : { id: 'items', label: 'Product details', hint: 'Name, status and key values stay under the header.', on: this.itemsPinned() },
-  ]);
-  pinToggle(id: string) { if (id === 'ribbon') this.togglePin(); else this.toggleItemsPin(); }
   togglePin() { this.pinSvc.toggleRibbon('rp', this.listMode()); }
   /** Page scroll, so unpinned options can hide while scrolling. */
   protected scrolled = signal(false);
   protected scrollTick = signal(0);
-  toggleItemsPin() { this.pinSvc.toggleItems('rp', this.listMode(), 'product'); }
   /** Height of the command bar, so pinned product details sit right under a pinned header. */
   protected apH = signal(0);
   private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });

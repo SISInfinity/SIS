@@ -10,10 +10,10 @@ import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP } from '../core/registry';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
-import { type PinOption, ActionPaneComponent, PaneContext } from '../shared/action-pane';
+import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
 import { defaultPane, copyLink } from '../core/default-pane';
 import { DataGridComponent } from '../shared/data-grid';
-import { PinService, trackHeight } from '../core/pin.service';
+import { trackHeight } from '../core/pin.service';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
 
 /** List page: one template for every entity in every module. */
@@ -23,7 +23,7 @@ import { Crumb, PageHeaderComponent } from '../shared/page-header';
   template: `
     @if (page(); as p) {
       <div class="page page-list page-flush has-pane" [class.hdr-pinned]="pinned()" [class.hdr-free]="!pinned()" [class.items-pinned]="itemsPinned()" [class.items-free]="!itemsPinned()" [style.--ap-h.px]="pinned() ? apH() : 0">
-        <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" [pins]="pinOptions()" (pinToggle)="pinToggle($event)" (act)="run($event)">
+        <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)">
         </inf-action-pane>
         <inf-page-header [crumbs]="crumbs()" [title]="p.name" [bare]="true" />
         <div class="card card-flush grid-card">
@@ -60,15 +60,9 @@ export class ListPage {
   protected pane = computed(() => { const m = this.mod(); const p = this.page(); return p?.actionPane ?? (m && p ? defaultPane(m, p) : []); });
   private wb = inject(WorkbenchService);
   /** Pinned header and column titles (shared by every master and transaction list). */
-  protected pins = inject(PinService);
-  private pinState = this.pins.for('pages', () => true);
-  protected pinned = this.pinState.header;
-  protected itemsPinned = this.pinState.items;
-  protected pinOptions = computed<PinOption[]>(() => [
-    { id: 'header', label: 'Header', hint: 'The command bar and tabs stay on top while you scroll.', on: this.pinned() },
-    { id: 'items', label: 'Filter bar and column titles', hint: 'Stay in view while the list scrolls.', on: this.itemsPinned() },
-  ]);
-  pinToggle(id: string) { if (id === 'header') this.pins.toggleHeader('pages', true); else this.pins.toggleItems('pages', true); }
+  /** Header is always frozen; the filter bar and column titles stay in view. */
+  protected pinned = () => true;
+  protected itemsPinned = () => true;
   protected apH = signal(0);
   private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
   protected crumbs = computed<Crumb[]>(() => {
@@ -125,8 +119,6 @@ export class ListPage {
       case 'favorite': { const d = this.dest(); if (d) { this.wb.toggleFavorite(d); this.toast.show(this.wb.isFavorite(d.key) ? 'Added to favorites.' : 'Removed from favorites.'); } break; }
       case 'copy-link': copyLink((m) => this.toast.show(m)); break;
       case 'print': window.print(); break;
-      case 'pin': this.pins.toggleHeader('pages', true); break;
-      case 'pin-items': this.pins.toggleItems('pages', true); break;
       case 'export': this.grid()?.exportCsv(); break;
       case 'release': {
         if (!this.canChange() || !selected.length) return;

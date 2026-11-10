@@ -4,8 +4,6 @@ import { readPref, writePref } from '../core/storage';
 import { IconComponent } from './icon';
 
 /** What the page knows that decides which commands are available. */
-/** One switch in the pane's Pin menu. */
-export interface PinOption { id: string; label: string; hint: string; on: boolean }
 
 export interface PaneContext {
   mode: 'list' | 'record';
@@ -58,26 +56,6 @@ export interface PaneContext {
               <inf-icon name="pin" [size]="15" />
             </button>
           </div>
-          @if (pins().length) {
-            <div class="ap-pin-wrap" (focusout)="pinBlur($event)" (keydown.escape)="closePins(true)">
-              <button #pinBtn type="button" class="ab-btn ap-pin-btn" [class.on]="anyPinned()" (click)="pinOpen.set(!pinOpen())"
-                aria-haspopup="menu" [attr.aria-expanded]="pinOpen()" aria-label="Pin or unpin" title="Pin or unpin parts of this page">
-                <inf-icon name="pin" [size]="16" /><span>Pin</span><inf-icon class="ap-pin-caret" name="chevron-down" [size]="13" />
-              </button>
-              @if (pinOpen()) {
-                <div class="ap-pin-menu" role="menu" aria-label="Pin or unpin">
-                  <p class="ap-pin-head">Keep on screen while scrolling</p>
-                  @for (o of pins(); track o.id; let first = $first) {
-                    <button type="button" role="menuitemcheckbox" class="ap-pin-item" [attr.aria-checked]="o.on" (click)="pinToggle.emit(o.id)" [attr.autofocus]="first ? '' : null">
-                      <span class="ap-pin-text"><b>{{ o.label }}</b><small>{{ o.hint }}</small></span>
-                      <span class="ap-switch" [class.on]="o.on" aria-hidden="true"><i></i></span>
-                      <span class="ap-pin-state">{{ o.on ? 'Pinned' : 'Unpinned' }}</span>
-                    </button>
-                  }
-                </div>
-              }
-            </div>
-          }
           </div>
           @if (findable()) {
           <label class="ap-find">
@@ -124,13 +102,6 @@ export interface PaneContext {
             }
           }
           </div>
-          @if (ribbonPinnable()) {
-            <button type="button" class="ap-ribbon-pin" [class.on]="ribbonPinned()" (click)="ribbonPin.emit()" [attr.aria-pressed]="ribbonPinned()"
-              [attr.aria-label]="ribbonPinned() ? 'Unpin these options' : 'Pin these options'"
-              [attr.title]="ribbonPinned() ? 'Pinned: these options stay open while you scroll. Click to unpin.' : 'Unpinned: these options hide while you scroll. Click to pin.'">
-              <inf-icon name="pin" [size]="15" />
-            </button>
-          }
         </div>
       }
     </div>`,
@@ -145,28 +116,13 @@ export class ActionPaneComponent {
   /** Shows the Find a command box. */
   readonly findable = input(true);
   readonly act = output<PaneAction>();
-  /** Shows a pin on the ribbon so the page can keep it open, or let it hide, while scrolling. */
-  readonly ribbonPinnable = input(false);
-  readonly ribbonPinned = input(true);
+  /** The page's own sub pane pin setting (Released Products); leave unset to let the pane remember it on this device. */
+  readonly subPin = input<boolean | null>(null);
   /** True while the page is scrolled and the ribbon is unpinned: the ribbon hides, the tabs stay. */
   readonly autoHide = input(false);
   /** Changes on every scroll movement; a ribbon opened from a tab while hidden folds away again. */
   readonly scrollTick = input(0);
   readonly ribbonPin = output<void>();
-  /** Switches for the Pin menu at the end of the bar (header, options, column titles, details ...). */
-  readonly pins = input<readonly PinOption[]>([]);
-  readonly pinToggle = output<string>();
-  protected pinOpen = signal(false);
-  protected anyPinned = computed(() => this.pins().some((o) => o.on));
-  pinBlur(e: FocusEvent) {
-    const next = e.relatedTarget as Node | null;
-    if (!next || !(e.currentTarget as HTMLElement).contains(next)) this.pinOpen.set(false);
-  }
-  closePins(refocus: boolean) {
-    if (!this.pinOpen()) return;
-    this.pinOpen.set(false);
-    if (refocus) setTimeout(() => (document.querySelector('.ap-pin-btn[aria-expanded]') as HTMLElement | null)?.focus());
-  }
   /** A tab was clicked while the ribbon was hidden by scrolling: show it until the next scroll. */
   private peek = signal(false);
   private peekAt = 0;
@@ -175,14 +131,14 @@ export class ActionPaneComponent {
   protected open = signal(readPref<boolean>('actionPane.open', true));
   protected query = signal('');
   /*
-   * Sub pane pin. Pages that manage it themselves (a 'ribbon' switch in their Pin menu) keep that setting;
+   * Sub pane pin. Pages that manage it themselves pass subPin and handle ribbonPin;
    * on every other page the pane remembers it on this device and watches the page scroll itself.
    */
-  private external = computed(() => this.pins().find((o) => o.id === 'ribbon'));
+  private external = computed(() => this.subPin() !== null);
   private localPinned = signal(readPref<boolean>('actionPane.subPinned', true));
   private localScrolled = signal(false);
   private localTick = signal(0);
-  protected subPinned = computed(() => this.external()?.on ?? this.localPinned());
+  protected subPinned = computed(() => this.subPin() ?? this.localPinned());
   private hiding = computed(() => this.external() ? this.autoHide() : !this.localPinned() && this.localScrolled());
   protected showRibbon = computed(() => !!this.query() || (this.open() && (!this.hiding() || this.peek())));
   constructor() {
@@ -209,7 +165,7 @@ export class ActionPaneComponent {
     else { this.setOpen(true); if (this.hiding()) { this.peekAt = Date.now(); this.peek.set(true); } }
   }
   toggleSubPin() {
-    if (this.external()) { this.pinToggle.emit('ribbon'); return; }
+    if (this.external()) { this.ribbonPin.emit(); return; }
     const v = !this.localPinned();
     this.localPinned.set(v); writePref('actionPane.subPinned', v);
   }

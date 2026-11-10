@@ -12,10 +12,10 @@ import { releaseMessage, releaseProducts } from '../core/page-actions';
 import { ReleasedProductService } from '../core/released-product.service';
 import { MODULE_MAP, pageIcon } from '../core/registry';
 import { copyLink, defaultPane } from '../core/default-pane';
-import { PinService, trackHeight } from '../core/pin.service';
+import { trackHeight } from '../core/pin.service';
 import { ToastService } from '../core/toast.service';
 import { WorkbenchService, destinationFor } from '../core/workbench.service';
-import { ActionPaneComponent, PaneContext, type PinOption } from '../shared/action-pane';
+import { ActionPaneComponent, PaneContext } from '../shared/action-pane';
 import { DataGridComponent } from '../shared/data-grid';
 import { IconComponent } from '../shared/icon';
 import { Crumb, PageHeaderComponent } from '../shared/page-header';
@@ -47,22 +47,13 @@ export class RecordPage {
   protected canChange = computed(() => this.perms.canChange(this.moduleId(), this.pageId()));
   private wb = inject(WorkbenchService);
   /** Pinned header and record details (shared by every master and transaction record). */
-  protected pins = inject(PinService);
-  private pinState = this.pins.for('pages', () => false);
-  protected pinned = this.pinState.header;
-  protected itemsPinned = this.pinState.items;
+  /** Header is always frozen; the record summary scrolls with the page. */
+  protected pinned = () => true;
+  protected itemsPinned = () => false;
   /** Expand all / Collapse all (icon in the tab row). */
   private allNames = computed(() => [...this.sections().map((x) => x.name), ...this.related().map((g) => 'rel:' + g.page)]);
   protected allOpen = computed(() => this.allNames().every((n) => !this.collapsed().has(n)));
   toggleAll() { this.collapsed.set(this.allOpen() ? new Set(this.allNames()) : new Set()); }
-  protected pinOptions = computed<PinOption[]>(() => {
-    const noun = this.page()?.noun ?? 'record';
-    return [
-      { id: 'header', label: 'Header', hint: 'The command bar and tabs stay on top while you scroll.', on: this.pinned() },
-      { id: 'items', label: noun.charAt(0).toUpperCase() + noun.slice(1) + ' details', hint: 'Number, name, status and key values stay under the header.', on: this.itemsPinned() },
-    ];
-  });
-  pinToggle(id: string) { if (id === 'header') this.pins.toggleHeader('pages', false); else this.pins.toggleItems('pages', false, this.page()?.noun); }
   protected apH = signal(0);
   private paneEl = viewChild(ActionPaneComponent, { read: ElementRef });
 
@@ -262,8 +253,6 @@ export class RecordPage {
       case 'favorite': { const d = this.dest(); if (d) { this.wb.toggleFavorite(d); this.toast.show(this.wb.isFavorite(d.key) ? 'Added to favorites.' : 'Removed from favorites.'); } break; }
       case 'copy-link': copyLink((m) => this.toast.show(m)); break;
       case 'print': window.print(); break;
-      case 'pin': this.pins.toggleHeader('pages', false); break;
-      case 'pin-items': this.pins.toggleItems('pages', false, this.page()?.noun); break;
       case 'refresh':
         if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
         this.data.loadRecord(this.moduleId(), this.pageId(), this.recordId()).then((r) => r && this.bind(r));

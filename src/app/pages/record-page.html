@@ -7,7 +7,7 @@
       @else { <a class="btn btn-primary" routerLink="/">Go to Home</a> }
     </div>
   } @else if (page(); as p) {
-    <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" [pins]="pinOptions()" (pinToggle)="pinToggle($event)" (act)="run($event)">
+    <inf-action-pane [label]="p.name" [tabs]="pane()" [quick]="quick" [context]="paneContext()" [findable]="false" (act)="run($event)">
       <a apStart class="ab-btn" [routerLink]="['/m', moduleId(), pageId()]" [attr.title]="'All ' + p.name.toLowerCase()"><inf-icon name="chevron-left" [size]="16" /><span>All {{ p.name.toLowerCase() }}</span></a>
       <span apStart class="ap-sep" aria-hidden="true"></span>
       <button apTabsStart type="button" class="ab-btn ab-icon ap-expand" (click)="toggleAll()" [attr.aria-pressed]="allOpen()"
