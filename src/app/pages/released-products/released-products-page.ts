@@ -426,6 +426,7 @@ export class ReleasedProductsPage {
     if (this.dirty()) { this.toast.show('Save or discard your changes first.', 'info'); return; }
     this.company.set(code);
     this.session.setCompany(code);
+    this.grid()?.clearSelection();
     this.isNew.set(false);
     this.router.navigate(['/m', MOD, PAGE]);
   }
@@ -465,10 +466,15 @@ export class ReleasedProductsPage {
   });
   /** Always-visible commands. */
   protected paneQuick = computed<PaneAction[]>(() => {
-    if (this.listMode()) return [
-      { label: 'New product', icon: 'plus', run: 'new', changes: true, primary: true },
-      { label: 'Refresh', icon: 'refresh', run: 'refresh' },
-    ];
+    if (this.listMode()) {
+      const n = this.selection().length;
+      return [
+        { label: 'New product', icon: 'plus', run: 'new', changes: true, primary: true },
+        { label: 'Open', icon: 'file', run: 'open-selected', needsRecord: true, single: true },
+        { label: n > 1 ? `Delete ${n} drafts` : 'Delete draft', icon: 'trash', run: 'delete-selected', needsRecord: true, changes: true, danger: true },
+        { label: 'Refresh', icon: 'refresh', run: 'refresh' },
+      ];
+    }
     const d = this.draft();
     if (this.editing()) return [
       { label: this.saving() ? 'Saving…' : this.isNew() ? 'Create' : 'Save', icon: 'save', run: 'save', primary: true, changes: true },
@@ -484,7 +490,7 @@ export class ReleasedProductsPage {
     return out;
   });
   protected paneContext = computed<PaneContext>(() => ({
-    mode: this.listMode() ? 'list' : 'record', records: this.draft() && !this.isNew() ? 1 : 0, canChange: this.canChange(), busy: this.saving(),
+    mode: this.listMode() ? 'list' : 'record', records: this.listMode() ? this.selection().length : this.draft() && !this.isNew() ? 1 : 0, canChange: this.canChange(), busy: this.saving() || this.bulkBusy(),
   }));
 
   /** Runs a command from the action pane. */
@@ -508,6 +514,14 @@ export class ReleasedProductsPage {
       case 'save': this.save(); break;
       case 'discard': this.discard(); break;
       case 'delete': this.remove(); break;
+      case 'open-selected': {
+        const sel = this.selection();
+        if (sel.length !== 1) { this.toast.show('Select one product to open.', 'info'); break; }
+        const row = this.listRows().find((r) => r._id === sel[0]);
+        if (row) this.openRow(row);
+        break;
+      }
+      case 'delete-selected': this.removeSelected(); break;
       case 'refresh': this.refresh(); if (d && !this.isNew() && !this.editing()) this.select(this.company(), d.productCode); break;
       case 'release':
         if (!this.releaseTargets().length) { this.toast.show('This product is already released to every company.', 'info'); break; }
@@ -608,6 +622,34 @@ export class ReleasedProductsPage {
     });
     const n = keys.length;
     this.toast.show(n === 1 ? Object.values(this.problems().errors)[0] : `Fix ${n} highlighted fields before saving.`, 'danger');
+  }
+
+  /* ---------------- multi-select on the list ---------------- */
+  /** Product numbers ticked in the list (checkboxes on the left). */
+  protected selection = signal<string[]>([]);
+  protected bulkBusy = signal(false);
+  private grid = viewChild(DataGridComponent);
+  /** Deletes the ticked products that are drafts without stock transactions; the rest are skipped and named. */
+  async removeSelected() {
+    const codes = this.selection();
+    if (!codes.length || !this.canChange()) return;
+    this.bulkBusy.set(true);
+    const co = this.company();
+    const deleted: string[] = []; const skipped: string[] = [];
+    for (const code of codes) {
+      try {
+        const d = await this.svc.load(co, code);
+        if (!d || d.lifecycleStatus !== 'Draft' || d.firstTransactionAt) { skipped.push(code); continue; }
+        await this.svc.remove(d);
+        deleted.push(code);
+      } catch { skipped.push(code); }
+    }
+    this.bulkBusy.set(false);
+    this.grid()?.clearSelection();
+    this.refresh();
+    if (deleted.length && !skipped.length) this.toast.show(`Deleted ${deleted.length} draft${deleted.length > 1 ? 's' : ''} from ${co}.`);
+    else if (deleted.length) this.toast.show(`Deleted ${deleted.length}; kept ${skipped.length} that aren't drafts or have stock transactions (${skipped.slice(0, 3).join(', ')}${skipped.length > 3 ? '…' : ''}).`, 'info');
+    else this.toast.show(`Nothing deleted. Only drafts without stock transactions can be deleted.`, 'info');
   }
 
   async remove() {

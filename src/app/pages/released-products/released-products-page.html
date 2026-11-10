@@ -6,7 +6,7 @@
     <inf-action-pane label="Released products" [tabs]="paneTabs()" [quick]="paneQuick()" [context]="paneContext()" [findable]="false" [subPin]="pinned()" (ribbonPin)="togglePin()" [autoHide]="!pinned() && scrolled()" [scrollTick]="scrollTick()" (act)="act($event)">
     </inf-action-pane>
     <div class="card card-flush grid-card rp-grid-card">
-      <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="false" (open)="openRow($event)" />
+      <inf-data-grid gridId="product-management/released-products" [columns]="columns" [rows]="listRows()" [loading]="loading()" noun="product" [advanced]="true" [openOnClick]="true" [selectable]="true" (selectionChange)="selection.set($event)" (open)="openRow($event)" />
     </div>
   } @else {
   <!-- Action pane: main commands, then Product, Purchase, Sell, Inventory, Manufacturing, Plan, General, Setup and Options -->

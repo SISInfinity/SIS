@@ -183,12 +183,13 @@ export class ActionPaneComponent {
   enabled(a: PaneAction) {
     const c = this.context();
     if (c.busy) return false;
-    if (a.run === 'edit') return c.records === 1;
+    if (a.run === 'edit' || a.single) return c.records === 1;
     return !a.needsRecord || c.records > 0;
   }
   hint(a: PaneAction) {
     if (this.enabled(a)) return a.label;
     if (a.run === 'edit') return 'Select one row to edit';
+    if (a.single) return 'Select one row';
     return this.context().mode === 'list' ? 'Select rows first' : 'Save the record first';
   }
 

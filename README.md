@@ -175,6 +175,8 @@ The summary card shows the product's key values next to its name: base unit, sal
 
 **Header user and company:** the top bar shows a user icon with the current company code (for example `AE01`). Click it for the account menu, which lists every company; picking one switches the working company (remembered per user) and the Released Products list follows it.
 
+**Multi-select on the Released Products list.** Each row has a checkbox on the left (the header box selects every product on the page; Space ticks the current row). Clicking the checkbox column selects without opening; clicking anywhere else on the row opens the product. With rows ticked, the command bar offers **Open** (exactly one row) and **Delete drafts** (deletes the ticked drafts that have no stock transactions and names any it keeps). Switching company clears the selection.
+
 **Released Products list fits the window.** The product table fills the page down to the bottom (8px gap) at any window size; the records scroll inside it while the filter bar, column titles and pager stay visible. Closing the options under the tabs gives the table more rows.
 
 **Frozen header (every master and transaction page).** The command bar and tabs always stay on top while you scroll; there is no Pin menu. Lists keep the filter bar and column titles in view (the table scrolls inside the window); a record's summary card scrolls with the page.

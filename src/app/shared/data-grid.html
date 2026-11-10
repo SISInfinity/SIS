@@ -164,7 +164,7 @@
             <tr [attr.data-row]="it.ri" [class.active]="it.ri === active()" [class.selected]="selected().has(r._id)" [attr.aria-selected]="selected().has(r._id)"
               [class.clickable]="openOnClick()" (click)="active.set(it.ri); openOnClick() && open.emit(r)" (dblclick)="!openOnClick() && open.emit(r)">
               @if (selectable()) {
-                <td class="col-check">
+                <td class="col-check" (click)="toggleRow(r, $event)">
                   <input type="checkbox" tabindex="-1" [attr.aria-label]="'Select ' + r[columns()[0].key]" [checked]="selected().has(r._id)" (click)="toggleRow(r, $event); $event.stopPropagation()" />
                 </td>
               }

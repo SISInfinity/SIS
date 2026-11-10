@@ -86,6 +86,8 @@ export interface PaneAction {
   run?: string;
   /** Needs records to act on: the selected rows on a list, the open record on a form. */
   needsRecord?: boolean;
+  /** Needs exactly one selected record (e.g. Open). */
+  single?: boolean;
   /** Changes data, so it is hidden from people who can only view the page. */
   changes?: boolean;
   /** Show on the list only or the record only; both when omitted. */
