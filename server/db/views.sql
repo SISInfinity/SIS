@@ -721,7 +721,7 @@ COMMENT ON VIEW pages.inventory_management__counts IS 'Inventory management > Tr
 -- ---------------------------------------------------------------------
 -- Procurement
 -- ---------------------------------------------------------------------
--- Purchase orders (Transactions): 7 columns
+-- Purchase orders (Purchase orders): 7 columns
 CREATE OR REPLACE VIEW pages.procurement__purchase_orders AS
 SELECT
   r.record_id,
@@ -739,9 +739,9 @@ SELECT
   r.updated_at,
   r.updated_by
 FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders';
-COMMENT ON VIEW pages.procurement__purchase_orders IS 'Procurement > Transactions > Purchase orders';
+COMMENT ON VIEW pages.procurement__purchase_orders IS 'Procurement > Purchase orders > Purchase orders';
 
--- Purchase requisitions (Transactions): 7 columns
+-- Purchase requisitions (Purchase requisitions): 8 columns
 CREATE OR REPLACE VIEW pages.procurement__requisitions AS
 SELECT
   r.record_id,
@@ -751,6 +751,7 @@ SELECT
   r.data ->> 'department' AS department,
   CASE WHEN r.data ->> 'required' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'required', 10)::date END AS required,
   CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'approver' AS approver,
   r.data ->> 'status' AS status_value,
   r.status,
   r.version,
@@ -759,9 +760,9 @@ SELECT
   r.updated_at,
   r.updated_by
 FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'requisitions';
-COMMENT ON VIEW pages.procurement__requisitions IS 'Procurement > Transactions > Purchase requisitions';
+COMMENT ON VIEW pages.procurement__requisitions IS 'Procurement > Purchase requisitions > Purchase requisitions';
 
--- Requests for quotation (Transactions): 6 columns
+-- Quotations (Quotations): 6 columns
 CREATE OR REPLACE VIEW pages.procurement__rfqs AS
 SELECT
   r.record_id,
@@ -778,9 +779,9 @@ SELECT
   r.updated_at,
   r.updated_by
 FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'rfqs';
-COMMENT ON VIEW pages.procurement__rfqs IS 'Procurement > Transactions > Requests for quotation';
+COMMENT ON VIEW pages.procurement__rfqs IS 'Procurement > Quotations > Quotations';
 
--- Purchase agreements (Masters): 7 columns
+-- Purchase agreements (Purchase agreements): 7 columns
 CREATE OR REPLACE VIEW pages.procurement__agreements AS
 SELECT
   r.record_id,
@@ -798,7 +799,2241 @@ SELECT
   r.updated_at,
   r.updated_by
 FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'agreements';
-COMMENT ON VIEW pages.procurement__agreements IS 'Procurement > Masters > Purchase agreements';
+COMMENT ON VIEW pages.procurement__agreements IS 'Procurement > Purchase agreements > Purchase agreements';
+
+-- My Purchase order (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__my_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders; "mine" (buyer) is applied in the app
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders';
+COMMENT ON VIEW pages.procurement__my_purchase_orders IS 'Procurement > Purchase orders > My Purchase order';
+
+-- Draft purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__draft_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status Draft)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('Draft');
+COMMENT ON VIEW pages.procurement__draft_purchase_orders IS 'Procurement > Purchase orders > Draft purchase orders';
+
+-- InReview purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__in_review_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status In review)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('In review');
+COMMENT ON VIEW pages.procurement__in_review_purchase_orders IS 'Procurement > Purchase orders > InReview purchase orders';
+
+-- Approved purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__approved_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status Approved)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('Approved');
+COMMENT ON VIEW pages.procurement__approved_purchase_orders IS 'Procurement > Purchase orders > Approved purchase orders';
+
+-- Confirm purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__confirmed_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status Confirmed)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('Confirmed');
+COMMENT ON VIEW pages.procurement__confirmed_purchase_orders IS 'Procurement > Purchase orders > Confirm purchase orders';
+
+-- Cancelled purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__cancelled_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status Cancelled)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('Cancelled');
+COMMENT ON VIEW pages.procurement__cancelled_purchase_orders IS 'Procurement > Purchase orders > Cancelled purchase orders';
+
+-- GRN purchase orders (Purchase orders): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__grn_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'vendor' AS vendor,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'buyer' AS buyer,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of purchase-orders (status Partially received, Received)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-orders' AND r.status IN ('Partially received', 'Received');
+COMMENT ON VIEW pages.procurement__grn_purchase_orders IS 'Procurement > Purchase orders > GRN purchase orders';
+
+-- Backorder purchase lines details (Purchase orders > Follow-up): 10 columns
+CREATE OR REPLACE VIEW pages.procurement__backorder_purchase_lines AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'ordered') = 'number' THEN (r.data ->> 'ordered')::numeric WHEN r.data ->> 'ordered' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'ordered')::numeric END AS ordered,
+  CASE WHEN jsonb_typeof(r.data -> 'received') = 'number' THEN (r.data ->> 'received')::numeric WHEN r.data ->> 'received' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'received')::numeric END AS received,
+  CASE WHEN jsonb_typeof(r.data -> 'remaining') = 'number' THEN (r.data ->> 'remaining')::numeric WHEN r.data ->> 'remaining' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'remaining')::numeric END AS remaining,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of open-purchase-order-lines (status Backordered)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'open-purchase-order-lines' AND r.status IN ('Backordered');
+COMMENT ON VIEW pages.procurement__backorder_purchase_lines IS 'Procurement > Purchase orders > Backorder purchase lines details';
+
+-- Open purchase order lines (Purchase orders > Follow-up): 10 columns
+CREATE OR REPLACE VIEW pages.procurement__open_purchase_order_lines AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'ordered') = 'number' THEN (r.data ->> 'ordered')::numeric WHEN r.data ->> 'ordered' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'ordered')::numeric END AS ordered,
+  CASE WHEN jsonb_typeof(r.data -> 'received') = 'number' THEN (r.data ->> 'received')::numeric WHEN r.data ->> 'received' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'received')::numeric END AS received,
+  CASE WHEN jsonb_typeof(r.data -> 'remaining') = 'number' THEN (r.data ->> 'remaining')::numeric WHEN r.data ->> 'remaining' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'remaining')::numeric END AS remaining,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'open-purchase-order-lines';
+COMMENT ON VIEW pages.procurement__open_purchase_order_lines IS 'Procurement > Purchase orders > Open purchase order lines';
+
+-- Planned purchase orders (Purchase orders > Planned purchase orders): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__planned_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'requirement' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'requirement', 10)::date END AS requirement,
+  CASE WHEN r.data ->> 'orderDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'orderDate', 10)::date END AS order_date,
+  r.data ->> 'warehouse' AS warehouse,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'planned-purchase-orders';
+COMMENT ON VIEW pages.procurement__planned_purchase_orders IS 'Procurement > Purchase orders > Planned purchase orders';
+
+-- Planned purchase orders overdue (Purchase orders > Planned purchase orders): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__planned_purchase_orders_overdue AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'requirement' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'requirement', 10)::date END AS requirement,
+  CASE WHEN r.data ->> 'orderDate' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'orderDate', 10)::date END AS order_date,
+  r.data ->> 'warehouse' AS warehouse,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of planned-purchase-orders (status Overdue)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'planned-purchase-orders' AND r.status IN ('Overdue');
+COMMENT ON VIEW pages.procurement__planned_purchase_orders_overdue IS 'Procurement > Purchase orders > Planned purchase orders overdue';
+
+-- Product receipt (Purchase orders > Receiving products): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__product_receipts AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'warehouse' AS warehouse,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'product-receipts';
+COMMENT ON VIEW pages.procurement__product_receipts IS 'Procurement > Purchase orders > Product receipt';
+
+-- Product receipts not invoiced (Purchase orders > Receiving products): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__product_receipts_not_invoiced AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'warehouse' AS warehouse,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of product-receipts (status Not invoiced)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'product-receipts' AND r.status IN ('Not invoiced');
+COMMENT ON VIEW pages.procurement__product_receipts_not_invoiced IS 'Procurement > Purchase orders > Product receipts not invoiced';
+
+-- Products received from consignment inventory (Purchase orders > Receiving products): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__consignment_receipts AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'warehouse' AS warehouse,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'consignment-receipts';
+COMMENT ON VIEW pages.procurement__consignment_receipts IS 'Procurement > Purchase orders > Products received from consignment inventory';
+
+-- My Purchase requisitions (Purchase requisitions): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__my_purchase_requisitions AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'description' AS description,
+  r.data ->> 'requester' AS requester,
+  r.data ->> 'department' AS department,
+  CASE WHEN r.data ->> 'required' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'required', 10)::date END AS required,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'approver' AS approver,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of requisitions; "mine" (requester) is applied in the app
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'requisitions';
+COMMENT ON VIEW pages.procurement__my_purchase_requisitions IS 'Procurement > Purchase requisitions > My Purchase requisitions';
+
+-- Purchase requisitions assigned to me (Purchase requisitions > Follow-up): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__requisitions_assigned_to_me AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'description' AS description,
+  r.data ->> 'requester' AS requester,
+  r.data ->> 'department' AS department,
+  CASE WHEN r.data ->> 'required' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'required', 10)::date END AS required,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'approver' AS approver,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of requisitions (status In review); "mine" (approver) is applied in the app
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'requisitions' AND r.status IN ('In review');
+COMMENT ON VIEW pages.procurement__requisitions_assigned_to_me IS 'Procurement > Purchase requisitions > Purchase requisitions assigned to me';
+
+-- Purchase requisition details (Purchase requisitions > Follow-up): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__purchase_requisition_details AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'requester' AS requester,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-requisition-details';
+COMMENT ON VIEW pages.procurement__purchase_requisition_details IS 'Procurement > Purchase requisitions > Purchase requisition details';
+
+-- Consolidation Purchase requisitions (Purchase requisitions > Purchase requisition processing): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__consolidate_requisitions AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'requisitions') = 'number' THEN (r.data ->> 'requisitions')::numeric WHEN r.data ->> 'requisitions' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'requisitions')::numeric END AS requisitions,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  r.data ->> 'buyer' AS buyer,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'consolidate-requisitions';
+COMMENT ON VIEW pages.procurement__consolidate_requisitions IS 'Procurement > Purchase requisitions > Consolidation Purchase requisitions';
+
+-- Release Purchase requisitions (Purchase requisitions > Purchase requisition processing): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__release_requisitions AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'requisitions') = 'number' THEN (r.data ->> 'requisitions')::numeric WHEN r.data ->> 'requisitions' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'requisitions')::numeric END AS requisitions,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  r.data ->> 'buyer' AS buyer,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'release-requisitions';
+COMMENT ON VIEW pages.procurement__release_requisitions IS 'Procurement > Purchase requisitions > Release Purchase requisitions';
+
+-- Auto Release Purchase requisitions (Purchase requisitions > Purchase requisition processing): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__auto_release_requisitions AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'requisitions') = 'number' THEN (r.data ->> 'requisitions')::numeric WHEN r.data ->> 'requisitions' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'requisitions')::numeric END AS requisitions,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  r.data ->> 'buyer' AS buyer,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'auto-release-requisitions';
+COMMENT ON VIEW pages.procurement__auto_release_requisitions IS 'Procurement > Purchase requisitions > Auto Release Purchase requisitions';
+
+-- Open Quotations (Quotations): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__open_quotations AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'title' AS title,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'invited') = 'number' THEN (r.data ->> 'invited')::numeric WHEN r.data ->> 'invited' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'invited')::numeric END AS invited,
+  CASE WHEN r.data ->> 'close' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'close', 10)::date END AS close,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of rfqs (status Draft, Sent, Bids received)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'rfqs' AND r.status IN ('Draft', 'Sent', 'Bids received');
+COMMENT ON VIEW pages.procurement__open_quotations IS 'Procurement > Quotations > Open Quotations';
+
+-- Sent Quotations (Quotations > Follow-up): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__sent_quotations AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'title' AS title,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'invited') = 'number' THEN (r.data ->> 'invited')::numeric WHEN r.data ->> 'invited' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'invited')::numeric END AS invited,
+  CASE WHEN r.data ->> 'close' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'close', 10)::date END AS close,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of rfqs (status Sent)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'rfqs' AND r.status IN ('Sent');
+COMMENT ON VIEW pages.procurement__sent_quotations IS 'Procurement > Quotations > Sent Quotations';
+
+-- Quotations follow-up (Quotations > Follow-up): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__quotations_follow_up AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'sent' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'sent', 10)::date END AS sent,
+  CASE WHEN r.data ->> 'reply' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'reply', 10)::date END AS reply,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'reminders') = 'number' THEN (r.data ->> 'reminders')::numeric WHEN r.data ->> 'reminders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'reminders')::numeric END AS reminders,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'quotations-follow-up';
+COMMENT ON VIEW pages.procurement__quotations_follow_up IS 'Procurement > Quotations > Quotations follow-up';
+
+-- Quotations journals (Quotations > Follow-up): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__quotations_journals AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'sent' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'sent', 10)::date END AS sent,
+  CASE WHEN r.data ->> 'reply' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'reply', 10)::date END AS reply,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'reminders') = 'number' THEN (r.data ->> 'reminders')::numeric WHEN r.data ->> 'reminders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'reminders')::numeric END AS reminders,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'quotations-journals';
+COMMENT ON VIEW pages.procurement__quotations_journals IS 'Procurement > Quotations > Quotations journals';
+
+-- Quotations Reminder (Quotations > Follow-up): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__quotations_reminder AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'sent' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'sent', 10)::date END AS sent,
+  CASE WHEN r.data ->> 'reply' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'reply', 10)::date END AS reply,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'reminders') = 'number' THEN (r.data ->> 'reminders')::numeric WHEN r.data ->> 'reminders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'reminders')::numeric END AS reminders,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'quotations-reminder';
+COMMENT ON VIEW pages.procurement__quotations_reminder IS 'Procurement > Quotations > Quotations Reminder';
+
+-- Quotations Summary (Quotations > Follow-up): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__quotations_summary AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'quoted') = 'number' THEN (r.data ->> 'quoted')::numeric WHEN r.data ->> 'quoted' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quoted')::numeric END AS quoted,
+  CASE WHEN jsonb_typeof(r.data -> 'best') = 'number' THEN (r.data ->> 'best')::numeric WHEN r.data ->> 'best' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'best')::numeric END AS best,
+  CASE WHEN jsonb_typeof(r.data -> 'variance') = 'number' THEN (r.data ->> 'variance')::numeric WHEN r.data ->> 'variance' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'variance')::numeric END AS variance,
+  CASE WHEN jsonb_typeof(r.data -> 'leadTime') = 'number' THEN (r.data ->> 'leadTime')::numeric WHEN r.data ->> 'leadTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'leadTime')::numeric END AS lead_time,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'quotations-summary';
+COMMENT ON VIEW pages.procurement__quotations_summary IS 'Procurement > Quotations > Quotations Summary';
+
+-- Global Supplier (Suppliers): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__global_suppliers AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'category' AS category,
+  r.data ->> 'currency' AS currency,
+  r.data ->> 'terms' AS terms,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'global-suppliers';
+COMMENT ON VIEW pages.procurement__global_suppliers IS 'Procurement > Suppliers > Global Supplier';
+
+-- Released Supplier (Suppliers): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__released_suppliers AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'company' AS company,
+  r.data ->> 'group' AS group,
+  r.data ->> 'currency' AS currency,
+  r.data ->> 'terms' AS terms,
+  CASE WHEN jsonb_typeof(r.data -> 'balance') = 'number' THEN (r.data ->> 'balance')::numeric WHEN r.data ->> 'balance' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'balance')::numeric END AS balance,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'released-suppliers';
+COMMENT ON VIEW pages.procurement__released_suppliers IS 'Procurement > Suppliers > Released Supplier';
+
+-- Inactive Supplier (Suppliers): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__inactive_suppliers AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'category' AS category,
+  r.data ->> 'currency' AS currency,
+  r.data ->> 'terms' AS terms,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+-- Filtered view of global-suppliers (status Inactive)
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'global-suppliers' AND r.status IN ('Inactive');
+COMMENT ON VIEW pages.procurement__inactive_suppliers IS 'Procurement > Suppliers > Inactive Supplier';
+
+-- Approved Supplier vs item (Suppliers > Supplier/item relations): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__approved_supplier_item AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN r.data ->> 'from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'from', 10)::date END AS from,
+  CASE WHEN r.data ->> 'to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'to', 10)::date END AS to,
+  r.data ->> 'level' AS level,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'approved-supplier-item';
+COMMENT ON VIEW pages.procurement__approved_supplier_item IS 'Procurement > Suppliers > Approved Supplier vs item';
+
+-- Approved Supplier vs Category (Suppliers > Supplier/item relations): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__approved_supplier_category AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'category' AS category,
+  CASE WHEN r.data ->> 'from' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'from', 10)::date END AS from,
+  CASE WHEN r.data ->> 'to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'to', 10)::date END AS to,
+  r.data ->> 'level' AS level,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'approved-supplier-category';
+COMMENT ON VIEW pages.procurement__approved_supplier_category IS 'Procurement > Suppliers > Approved Supplier vs Category';
+
+-- Supplier Onboarding (Suppliers > Supplier Portal): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__supplier_onboarding AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'country' AS country,
+  r.data ->> 'category' AS category,
+  r.data ->> 'owner' AS owner,
+  CASE WHEN r.data ->> 'submitted' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'submitted', 10)::date END AS submitted,
+  CASE WHEN jsonb_typeof(r.data -> 'progress') = 'number' THEN (r.data ->> 'progress')::numeric WHEN r.data ->> 'progress' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'progress')::numeric END AS progress,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'supplier-onboarding';
+COMMENT ON VIEW pages.procurement__supplier_onboarding IS 'Procurement > Suppliers > Supplier Onboarding';
+
+-- Supplier Portal requests (Suppliers > Supplier Portal): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__supplier_portal_requests AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'type' AS type,
+  r.data ->> 'contact' AS contact,
+  CASE WHEN r.data ->> 'submitted' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'submitted', 10)::date END AS submitted,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'supplier-portal-requests';
+COMMENT ON VIEW pages.procurement__supplier_portal_requests IS 'Procurement > Suppliers > Supplier Portal requests';
+
+-- Purchase agreement fulfillment (Purchase agreements): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__agreement_fulfillment AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'committed') = 'number' THEN (r.data ->> 'committed')::numeric WHEN r.data ->> 'committed' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'committed')::numeric END AS committed,
+  CASE WHEN jsonb_typeof(r.data -> 'released') = 'number' THEN (r.data ->> 'released')::numeric WHEN r.data ->> 'released' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'released')::numeric END AS released,
+  CASE WHEN jsonb_typeof(r.data -> 'fulfilled') = 'number' THEN (r.data ->> 'fulfilled')::numeric WHEN r.data ->> 'fulfilled' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'fulfilled')::numeric END AS fulfilled,
+  CASE WHEN r.data ->> 'to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'to', 10)::date END AS to,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'agreement-fulfillment';
+COMMENT ON VIEW pages.procurement__agreement_fulfillment IS 'Procurement > Purchase agreements > Purchase agreement fulfillment';
+
+-- Consignment orders (Consignment): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__consignment_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  r.data ->> 'warehouse' AS warehouse,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'consignment-orders';
+COMMENT ON VIEW pages.procurement__consignment_orders IS 'Procurement > Consignment > Consignment orders';
+
+-- Inventory ownership change (Consignment): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__inventory_ownership_change AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'inventory-ownership-change';
+COMMENT ON VIEW pages.procurement__inventory_ownership_change IS 'Procurement > Consignment > Inventory ownership change';
+
+-- GRN Register (Inquiries and reports): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__grn_register AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'grn-register';
+COMMENT ON VIEW pages.procurement__grn_register IS 'Procurement > Inquiries and reports > GRN Register';
+
+-- Transaction Receiving Register (Inquiries and reports): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__receiving_register AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'receiving-register';
+COMMENT ON VIEW pages.procurement__receiving_register IS 'Procurement > Inquiries and reports > Transaction Receiving Register';
+
+-- Global Transaction Receiving Register (Inquiries and reports): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__global_receiving_register AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'global-receiving-register';
+COMMENT ON VIEW pages.procurement__global_receiving_register IS 'Procurement > Inquiries and reports > Global Transaction Receiving Register';
+
+-- Confirmation (Inquiries and reports > Order posting): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__posting_confirmation AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'posting-confirmation';
+COMMENT ON VIEW pages.procurement__posting_confirmation IS 'Procurement > Inquiries and reports > Confirmation';
+
+-- Product receipt (Inquiries and reports > Order posting): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__posting_product_receipt AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'posting-product-receipt';
+COMMENT ON VIEW pages.procurement__posting_product_receipt IS 'Procurement > Inquiries and reports > Product receipt';
+
+-- Receipts list (Inquiries and reports > Order posting): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__posting_receipts_list AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'posting-receipts-list';
+COMMENT ON VIEW pages.procurement__posting_receipts_list IS 'Procurement > Inquiries and reports > Receipts list';
+
+-- Purchase receiving log (Inquiries and reports > Transaction reports): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__purchase_receiving_log AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'user' AS user,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'purchase-receiving-log';
+COMMENT ON VIEW pages.procurement__purchase_receiving_log IS 'Procurement > Inquiries and reports > Purchase receiving log';
+
+-- Ledger posting for purchase orders (Inquiries and reports > Transaction reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__po_ledger_posting AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'account' AS account,
+  CASE WHEN jsonb_typeof(r.data -> 'debit') = 'number' THEN (r.data ->> 'debit')::numeric WHEN r.data ->> 'debit' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'debit')::numeric END AS debit,
+  CASE WHEN jsonb_typeof(r.data -> 'credit') = 'number' THEN (r.data ->> 'credit')::numeric WHEN r.data ->> 'credit' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'credit')::numeric END AS credit,
+  r.data ->> 'postingType' AS posting_type,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'po-ledger-posting';
+COMMENT ON VIEW pages.procurement__po_ledger_posting IS 'Procurement > Inquiries and reports > Ledger posting for purchase orders';
+
+-- Suppliers (Inquiries and reports > Supplier reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_suppliers AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'phone' AS phone,
+  r.data ->> 'contact' AS contact,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-suppliers';
+COMMENT ON VIEW pages.procurement__report_suppliers IS 'Procurement > Inquiries and reports > Suppliers';
+
+-- Supplier base data (Inquiries and reports > Supplier reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_base_data AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'phone' AS phone,
+  r.data ->> 'contact' AS contact,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-base-data';
+COMMENT ON VIEW pages.procurement__report_supplier_base_data IS 'Procurement > Inquiries and reports > Supplier base data';
+
+-- Supplier phone list (Inquiries and reports > Supplier reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_phone_list AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'phone' AS phone,
+  r.data ->> 'contact' AS contact,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-phone-list';
+COMMENT ON VIEW pages.procurement__report_supplier_phone_list IS 'Procurement > Inquiries and reports > Supplier phone list';
+
+-- Supplier Bank Account Inquiry (Inquiries and reports > Supplier reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_bank_accounts AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'bank' AS bank,
+  r.data ->> 'iban' AS iban,
+  r.data ->> 'currency' AS currency,
+  CASE WHEN r.data ->> 'verified' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'verified', 10)::date END AS verified,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-bank-accounts';
+COMMENT ON VIEW pages.procurement__report_supplier_bank_accounts IS 'Procurement > Inquiries and reports > Supplier Bank Account Inquiry';
+
+-- Supplier certification inquiry (Inquiries and reports > Supplier reports): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_certifications AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'type' AS type,
+  CASE WHEN r.data ->> 'issued' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'issued', 10)::date END AS issued,
+  CASE WHEN r.data ->> 'expires' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'expires', 10)::date END AS expires,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-certifications';
+COMMENT ON VIEW pages.procurement__report_supplier_certifications IS 'Procurement > Inquiries and reports > Supplier certification inquiry';
+
+-- Supplier detail report (Inquiries and reports > Supplier reports): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_detail AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'name' AS name,
+  r.data ->> 'group' AS group,
+  r.data ->> 'country' AS country,
+  r.data ->> 'phone' AS phone,
+  r.data ->> 'contact' AS contact,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-detail';
+COMMENT ON VIEW pages.procurement__report_supplier_detail IS 'Procurement > Inquiries and reports > Supplier detail report';
+
+-- Categories (Inquiries and reports > Procurement category reports): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__report_categories AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  r.data ->> 'parent' AS parent,
+  CASE WHEN jsonb_typeof(r.data -> 'suppliers') = 'number' THEN (r.data ->> 'suppliers')::numeric WHEN r.data ->> 'suppliers' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'suppliers')::numeric END AS suppliers,
+  r.data ->> 'commodity' AS commodity,
+  CASE WHEN jsonb_typeof(r.data -> 'spend') = 'number' THEN (r.data ->> 'spend')::numeric WHEN r.data ->> 'spend' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'spend')::numeric END AS spend,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-categories';
+COMMENT ON VIEW pages.procurement__report_categories IS 'Procurement > Inquiries and reports > Categories';
+
+-- Suppliers by category (Inquiries and reports > Procurement category reports): 5 columns
+CREATE OR REPLACE VIEW pages.procurement__report_suppliers_by_category AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'level' AS level,
+  CASE WHEN jsonb_typeof(r.data -> 'spend') = 'number' THEN (r.data ->> 'spend')::numeric WHEN r.data ->> 'spend' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'spend')::numeric END AS spend,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-suppliers-by-category';
+COMMENT ON VIEW pages.procurement__report_suppliers_by_category IS 'Procurement > Inquiries and reports > Suppliers by category';
+
+-- Commodity codes by category (Inquiries and reports > Procurement category reports): 6 columns
+CREATE OR REPLACE VIEW pages.procurement__report_commodity_codes AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  r.data ->> 'parent' AS parent,
+  CASE WHEN jsonb_typeof(r.data -> 'suppliers') = 'number' THEN (r.data ->> 'suppliers')::numeric WHEN r.data ->> 'suppliers' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'suppliers')::numeric END AS suppliers,
+  r.data ->> 'commodity' AS commodity,
+  CASE WHEN jsonb_typeof(r.data -> 'spend') = 'number' THEN (r.data ->> 'spend')::numeric WHEN r.data ->> 'spend' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'spend')::numeric END AS spend,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-commodity-codes';
+COMMENT ON VIEW pages.procurement__report_commodity_codes IS 'Procurement > Inquiries and reports > Commodity codes by category';
+
+-- Open PO lines by delivery date report (Inquiries and reports > Status): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_open_lines_by_date AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'remaining') = 'number' THEN (r.data ->> 'remaining')::numeric WHEN r.data ->> 'remaining' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'remaining')::numeric END AS remaining,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-open-lines-by-date';
+COMMENT ON VIEW pages.procurement__report_open_lines_by_date IS 'Procurement > Inquiries and reports > Open PO lines by delivery date report';
+
+-- Open PO lines by item report (Inquiries and reports > Status): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_open_lines_by_item AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'remaining') = 'number' THEN (r.data ->> 'remaining')::numeric WHEN r.data ->> 'remaining' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'remaining')::numeric END AS remaining,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-open-lines-by-item';
+COMMENT ON VIEW pages.procurement__report_open_lines_by_item IS 'Procurement > Inquiries and reports > Open PO lines by item report';
+
+-- Open PO lines by Supplier report (Inquiries and reports > Status): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_open_lines_by_supplier AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'delivery' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'delivery', 10)::date END AS delivery,
+  CASE WHEN jsonb_typeof(r.data -> 'remaining') = 'number' THEN (r.data ->> 'remaining')::numeric WHEN r.data ->> 'remaining' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'remaining')::numeric END AS remaining,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-open-lines-by-supplier';
+COMMENT ON VIEW pages.procurement__report_open_lines_by_supplier IS 'Procurement > Inquiries and reports > Open PO lines by Supplier report';
+
+-- Open PO report (Inquiries and reports > Status): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_open_po AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'category' AS category,
+  r.data ->> 'buyer' AS buyer,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-open-po';
+COMMENT ON VIEW pages.procurement__report_open_po IS 'Procurement > Inquiries and reports > Open PO report';
+
+-- Purchase agreement fulfillment report (Inquiries and reports > Status): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_agreement_fulfillment AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'committed') = 'number' THEN (r.data ->> 'committed')::numeric WHEN r.data ->> 'committed' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'committed')::numeric END AS committed,
+  CASE WHEN jsonb_typeof(r.data -> 'released') = 'number' THEN (r.data ->> 'released')::numeric WHEN r.data ->> 'released' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'released')::numeric END AS released,
+  CASE WHEN jsonb_typeof(r.data -> 'fulfilled') = 'number' THEN (r.data ->> 'fulfilled')::numeric WHEN r.data ->> 'fulfilled' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'fulfilled')::numeric END AS fulfilled,
+  CASE WHEN r.data ->> 'to' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'to', 10)::date END AS to,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-agreement-fulfillment';
+COMMENT ON VIEW pages.procurement__report_agreement_fulfillment IS 'Procurement > Inquiries and reports > Purchase agreement fulfillment report';
+
+-- Supplier/Item statistics (Inquiries and reports > Supplier statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_item_stats AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'orders') = 'number' THEN (r.data ->> 'orders')::numeric WHEN r.data ->> 'orders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'orders')::numeric END AS orders,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'onTime') = 'number' THEN (r.data ->> 'onTime')::numeric WHEN r.data ->> 'onTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'onTime')::numeric END AS on_time,
+  CASE WHEN jsonb_typeof(r.data -> 'quality') = 'number' THEN (r.data ->> 'quality')::numeric WHEN r.data ->> 'quality' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quality')::numeric END AS quality,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-item-stats';
+COMMENT ON VIEW pages.procurement__report_supplier_item_stats IS 'Procurement > Inquiries and reports > Supplier/Item statistics';
+
+-- Item/Supplier statistics (Inquiries and reports > Supplier statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_item_supplier_stats AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'orders') = 'number' THEN (r.data ->> 'orders')::numeric WHEN r.data ->> 'orders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'orders')::numeric END AS orders,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'onTime') = 'number' THEN (r.data ->> 'onTime')::numeric WHEN r.data ->> 'onTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'onTime')::numeric END AS on_time,
+  CASE WHEN jsonb_typeof(r.data -> 'quality') = 'number' THEN (r.data ->> 'quality')::numeric WHEN r.data ->> 'quality' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quality')::numeric END AS quality,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-item-supplier-stats';
+COMMENT ON VIEW pages.procurement__report_item_supplier_stats IS 'Procurement > Inquiries and reports > Item/Supplier statistics';
+
+-- Top Suppliers (Inquiries and reports > Supplier statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_top_suppliers AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'orders') = 'number' THEN (r.data ->> 'orders')::numeric WHEN r.data ->> 'orders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'orders')::numeric END AS orders,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'onTime') = 'number' THEN (r.data ->> 'onTime')::numeric WHEN r.data ->> 'onTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'onTime')::numeric END AS on_time,
+  CASE WHEN jsonb_typeof(r.data -> 'quality') = 'number' THEN (r.data ->> 'quality')::numeric WHEN r.data ->> 'quality' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quality')::numeric END AS quality,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-top-suppliers';
+COMMENT ON VIEW pages.procurement__report_top_suppliers IS 'Procurement > Inquiries and reports > Top Suppliers';
+
+-- Supplier Performance Report (Inquiries and reports > Supplier statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supplier_performance AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'orders') = 'number' THEN (r.data ->> 'orders')::numeric WHEN r.data ->> 'orders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'orders')::numeric END AS orders,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'onTime') = 'number' THEN (r.data ->> 'onTime')::numeric WHEN r.data ->> 'onTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'onTime')::numeric END AS on_time,
+  CASE WHEN jsonb_typeof(r.data -> 'quality') = 'number' THEN (r.data ->> 'quality')::numeric WHEN r.data ->> 'quality' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quality')::numeric END AS quality,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supplier-performance';
+COMMENT ON VIEW pages.procurement__report_supplier_performance IS 'Procurement > Inquiries and reports > Supplier Performance Report';
+
+-- Quotations item/Supplier (Inquiries and reports > Quotations statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_quotes_item_supplier AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'quoted') = 'number' THEN (r.data ->> 'quoted')::numeric WHEN r.data ->> 'quoted' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quoted')::numeric END AS quoted,
+  CASE WHEN jsonb_typeof(r.data -> 'best') = 'number' THEN (r.data ->> 'best')::numeric WHEN r.data ->> 'best' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'best')::numeric END AS best,
+  CASE WHEN jsonb_typeof(r.data -> 'variance') = 'number' THEN (r.data ->> 'variance')::numeric WHEN r.data ->> 'variance' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'variance')::numeric END AS variance,
+  CASE WHEN jsonb_typeof(r.data -> 'leadTime') = 'number' THEN (r.data ->> 'leadTime')::numeric WHEN r.data ->> 'leadTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'leadTime')::numeric END AS lead_time,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-quotes-item-supplier';
+COMMENT ON VIEW pages.procurement__report_quotes_item_supplier IS 'Procurement > Inquiries and reports > Quotations item/Supplier';
+
+-- Quotations Supplier/item (Inquiries and reports > Quotations statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_quotes_supplier_item AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'quoted') = 'number' THEN (r.data ->> 'quoted')::numeric WHEN r.data ->> 'quoted' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quoted')::numeric END AS quoted,
+  CASE WHEN jsonb_typeof(r.data -> 'best') = 'number' THEN (r.data ->> 'best')::numeric WHEN r.data ->> 'best' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'best')::numeric END AS best,
+  CASE WHEN jsonb_typeof(r.data -> 'variance') = 'number' THEN (r.data ->> 'variance')::numeric WHEN r.data ->> 'variance' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'variance')::numeric END AS variance,
+  CASE WHEN jsonb_typeof(r.data -> 'leadTime') = 'number' THEN (r.data ->> 'leadTime')::numeric WHEN r.data ->> 'leadTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'leadTime')::numeric END AS lead_time,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-quotes-supplier-item';
+COMMENT ON VIEW pages.procurement__report_quotes_supplier_item IS 'Procurement > Inquiries and reports > Quotations Supplier/item';
+
+-- Supplier performance (Inquiries and reports > Quotations statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_quote_supplier_performance AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'item' AS item,
+  CASE WHEN jsonb_typeof(r.data -> 'orders') = 'number' THEN (r.data ->> 'orders')::numeric WHEN r.data ->> 'orders' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'orders')::numeric END AS orders,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  CASE WHEN jsonb_typeof(r.data -> 'onTime') = 'number' THEN (r.data ->> 'onTime')::numeric WHEN r.data ->> 'onTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'onTime')::numeric END AS on_time,
+  CASE WHEN jsonb_typeof(r.data -> 'quality') = 'number' THEN (r.data ->> 'quality')::numeric WHEN r.data ->> 'quality' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quality')::numeric END AS quality,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-quote-supplier-performance';
+COMMENT ON VIEW pages.procurement__report_quote_supplier_performance IS 'Procurement > Inquiries and reports > Supplier performance';
+
+-- Cost Comparison Report (Inquiries and reports > Quotations statistics): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_cost_comparison AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'item' AS item,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'quoted') = 'number' THEN (r.data ->> 'quoted')::numeric WHEN r.data ->> 'quoted' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'quoted')::numeric END AS quoted,
+  CASE WHEN jsonb_typeof(r.data -> 'best') = 'number' THEN (r.data ->> 'best')::numeric WHEN r.data ->> 'best' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'best')::numeric END AS best,
+  CASE WHEN jsonb_typeof(r.data -> 'variance') = 'number' THEN (r.data ->> 'variance')::numeric WHEN r.data ->> 'variance' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'variance')::numeric END AS variance,
+  CASE WHEN jsonb_typeof(r.data -> 'leadTime') = 'number' THEN (r.data ->> 'leadTime')::numeric WHEN r.data ->> 'leadTime' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'leadTime')::numeric END AS lead_time,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-cost-comparison';
+COMMENT ON VIEW pages.procurement__report_cost_comparison IS 'Procurement > Inquiries and reports > Cost Comparison Report';
+
+-- Purchase requisition statistics (Inquiries and reports > Purchase requisition statistics): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_requisition_stats AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'department' AS department,
+  CASE WHEN jsonb_typeof(r.data -> 'requisitions') = 'number' THEN (r.data ->> 'requisitions')::numeric WHEN r.data ->> 'requisitions' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'requisitions')::numeric END AS requisitions,
+  CASE WHEN jsonb_typeof(r.data -> 'approved') = 'number' THEN (r.data ->> 'approved')::numeric WHEN r.data ->> 'approved' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'approved')::numeric END AS approved,
+  CASE WHEN jsonb_typeof(r.data -> 'rejected') = 'number' THEN (r.data ->> 'rejected')::numeric WHEN r.data ->> 'rejected' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'rejected')::numeric END AS rejected,
+  CASE WHEN jsonb_typeof(r.data -> 'cycle') = 'number' THEN (r.data ->> 'cycle')::numeric WHEN r.data ->> 'cycle' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'cycle')::numeric END AS cycle,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-requisition-stats';
+COMMENT ON VIEW pages.procurement__report_requisition_stats IS 'Procurement > Inquiries and reports > Purchase requisition statistics';
+
+-- Supply risk assessment (Inquiries and reports > Supply risk assessment): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_supply_risk AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'score') = 'number' THEN (r.data ->> 'score')::numeric WHEN r.data ->> 'score' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'score')::numeric END AS score,
+  r.data ->> 'singleSource' AS single_source,
+  r.data ->> 'countryRisk' AS country_risk,
+  CASE WHEN jsonb_typeof(r.data -> 'spend') = 'number' THEN (r.data ->> 'spend')::numeric WHEN r.data ->> 'spend' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'spend')::numeric END AS spend,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-supply-risk';
+COMMENT ON VIEW pages.procurement__report_supply_risk IS 'Procurement > Inquiries and reports > Supply risk assessment';
+
+-- Purchase order report (Inquiries and reports > Supply risk assessment): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'category' AS category,
+  r.data ->> 'buyer' AS buyer,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-purchase-orders';
+COMMENT ON VIEW pages.procurement__report_purchase_orders IS 'Procurement > Inquiries and reports > Purchase order report';
+
+-- Savings Report (Inquiries and reports > Supply risk assessment): 8 columns
+CREATE OR REPLACE VIEW pages.procurement__report_savings AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'category' AS category,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN jsonb_typeof(r.data -> 'baseline') = 'number' THEN (r.data ->> 'baseline')::numeric WHEN r.data ->> 'baseline' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'baseline')::numeric END AS baseline,
+  CASE WHEN jsonb_typeof(r.data -> 'actual') = 'number' THEN (r.data ->> 'actual')::numeric WHEN r.data ->> 'actual' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'actual')::numeric END AS actual,
+  CASE WHEN jsonb_typeof(r.data -> 'saving') = 'number' THEN (r.data ->> 'saving')::numeric WHEN r.data ->> 'saving' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'saving')::numeric END AS saving,
+  CASE WHEN jsonb_typeof(r.data -> 'pct') = 'number' THEN (r.data ->> 'pct')::numeric WHEN r.data ->> 'pct' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'pct')::numeric END AS pct,
+  r.data ->> 'type' AS type,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-savings';
+COMMENT ON VIEW pages.procurement__report_savings IS 'Procurement > Inquiries and reports > Savings Report';
+
+-- Purchase Requisition Analyze (Inquiries and reports > Supply risk assessment): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_requisition_analysis AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'department' AS department,
+  CASE WHEN jsonb_typeof(r.data -> 'requisitions') = 'number' THEN (r.data ->> 'requisitions')::numeric WHEN r.data ->> 'requisitions' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'requisitions')::numeric END AS requisitions,
+  CASE WHEN jsonb_typeof(r.data -> 'approved') = 'number' THEN (r.data ->> 'approved')::numeric WHEN r.data ->> 'approved' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'approved')::numeric END AS approved,
+  CASE WHEN jsonb_typeof(r.data -> 'rejected') = 'number' THEN (r.data ->> 'rejected')::numeric WHEN r.data ->> 'rejected' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'rejected')::numeric END AS rejected,
+  CASE WHEN jsonb_typeof(r.data -> 'cycle') = 'number' THEN (r.data ->> 'cycle')::numeric WHEN r.data ->> 'cycle' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'cycle')::numeric END AS cycle,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-requisition-analysis';
+COMMENT ON VIEW pages.procurement__report_requisition_analysis IS 'Procurement > Inquiries and reports > Purchase Requisition Analyze';
+
+-- Purchase requisition details (Inquiries and reports > Supply risk assessment): 9 columns
+CREATE OR REPLACE VIEW pages.procurement__report_requisition_details AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  CASE WHEN jsonb_typeof(r.data -> 'line') = 'number' THEN (r.data ->> 'line')::numeric WHEN r.data ->> 'line' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'line')::numeric END AS line,
+  r.data ->> 'item' AS item,
+  r.data ->> 'category' AS category,
+  CASE WHEN jsonb_typeof(r.data -> 'qty') = 'number' THEN (r.data ->> 'qty')::numeric WHEN r.data ->> 'qty' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'qty')::numeric END AS qty,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'requester' AS requester,
+  r.data ->> 'supplier' AS supplier,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-requisition-details';
+COMMENT ON VIEW pages.procurement__report_requisition_details IS 'Procurement > Inquiries and reports > Purchase requisition details';
+
+-- PR to PO creation logs (Inquiries and reports > Supply risk assessment): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__report_pr_to_po_log AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'requisition' AS requisition,
+  r.data ->> 'po' AS po,
+  CASE WHEN r.data ->> 'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'date', 10)::date END AS date,
+  r.data ->> 'user' AS user,
+  CASE WHEN jsonb_typeof(r.data -> 'lines') = 'number' THEN (r.data ->> 'lines')::numeric WHEN r.data ->> 'lines' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'lines')::numeric END AS lines,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'report-pr-to-po-log';
+COMMENT ON VIEW pages.procurement__report_pr_to_po_log IS 'Procurement > Inquiries and reports > PR to PO creation logs';
+
+-- Finalize purchase orders (Tasks): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__finalize_purchase_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'due' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'due', 10)::date END AS due,
+  r.data ->> 'owner' AS owner,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'finalize-purchase-orders';
+COMMENT ON VIEW pages.procurement__finalize_purchase_orders IS 'Procurement > Tasks > Finalize purchase orders';
+
+-- Create direct delivery (Tasks): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__create_direct_delivery AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'due' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'due', 10)::date END AS due,
+  r.data ->> 'owner' AS owner,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'create-direct-delivery';
+COMMENT ON VIEW pages.procurement__create_direct_delivery IS 'Procurement > Tasks > Create direct delivery';
+
+-- Create rush orders (Tasks): 7 columns
+CREATE OR REPLACE VIEW pages.procurement__create_rush_orders AS
+SELECT
+  r.record_id,
+  r.data ->> 'id' AS id,
+  r.data ->> 'po' AS po,
+  r.data ->> 'supplier' AS supplier,
+  CASE WHEN r.data ->> 'due' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN left(r.data ->> 'due', 10)::date END AS due,
+  r.data ->> 'owner' AS owner,
+  CASE WHEN jsonb_typeof(r.data -> 'amount') = 'number' THEN (r.data ->> 'amount')::numeric WHEN r.data ->> 'amount' ~ '^-?[0-9]+(\.[0-9]+)?$' THEN (r.data ->> 'amount')::numeric END AS amount,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'create-rush-orders';
+COMMENT ON VIEW pages.procurement__create_rush_orders IS 'Procurement > Tasks > Create rush orders';
+
+-- Procurement configuration (Configuration): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_procurement_configuration AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-procurement-configuration';
+COMMENT ON VIEW pages.procurement__setup_procurement_configuration IS 'Procurement > Configuration > Procurement configuration';
+
+-- Procurement Authorization process (Configuration): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_procurement_authorization_process AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-procurement-authorization-process';
+COMMENT ON VIEW pages.procurement__setup_procurement_authorization_process IS 'Procurement > Configuration > Procurement Authorization process';
+
+-- Supplier groups (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_groups AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-groups';
+COMMENT ON VIEW pages.procurement__setup_supplier_groups IS 'Procurement > Configuration > Supplier groups';
+
+-- Supplier reasons (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_reasons AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-reasons';
+COMMENT ON VIEW pages.procurement__setup_supplier_reasons IS 'Procurement > Configuration > Supplier reasons';
+
+-- Supplier evaluation criteria (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_evaluation_criteria AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-evaluation-criteria';
+COMMENT ON VIEW pages.procurement__setup_supplier_evaluation_criteria IS 'Procurement > Configuration > Supplier evaluation criteria';
+
+-- Certification type (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_certification_type AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-certification-type';
+COMMENT ON VIEW pages.procurement__setup_certification_type IS 'Procurement > Configuration > Certification type';
+
+-- Line of business (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_line_of_business AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-line-of-business';
+COMMENT ON VIEW pages.procurement__setup_line_of_business IS 'Procurement > Configuration > Line of business';
+
+-- Supplier classification (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_classification AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-classification';
+COMMENT ON VIEW pages.procurement__setup_supplier_classification IS 'Procurement > Configuration > Supplier classification';
+
+-- Supplier subtype classification (Configuration > Suppliers): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_subtype_classification AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-subtype-classification';
+COMMENT ON VIEW pages.procurement__setup_supplier_subtype_classification IS 'Procurement > Configuration > Supplier subtype classification';
+
+-- Information for Suppliers responding to POs (Configuration > Supplier collaboration): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_information_for_suppliers_responding_to_pos AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-information-for-suppliers-responding-to-pos';
+COMMENT ON VIEW pages.procurement__setup_information_for_suppliers_responding_to_pos IS 'Procurement > Configuration > Information for Suppliers responding to POs';
+
+-- PO Supplier report format setup (Configuration > Supplier collaboration): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_po_supplier_report_format_setup AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-po-supplier-report-format-setup';
+COMMENT ON VIEW pages.procurement__setup_po_supplier_report_format_setup IS 'Procurement > Configuration > PO Supplier report format setup';
+
+-- Purchase requisition permissions (Configuration > Policies): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchase_requisition_permissions AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchase-requisition-permissions';
+COMMENT ON VIEW pages.procurement__setup_purchase_requisition_permissions IS 'Procurement > Configuration > Purchase requisition permissions';
+
+-- Purchasing policies (Configuration > Policies): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchasing_policies AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchasing-policies';
+COMMENT ON VIEW pages.procurement__setup_purchasing_policies IS 'Procurement > Configuration > Purchasing policies';
+
+-- Trade agreement journal names (Configuration > Prices and discounts): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_trade_agreement_journal_names AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-trade-agreement-journal-names';
+COMMENT ON VIEW pages.procurement__setup_trade_agreement_journal_names IS 'Procurement > Configuration > Trade agreement journal names';
+
+-- Activate price/discount (Configuration > Prices and discounts): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_activate_price_discount AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-activate-price-discount';
+COMMENT ON VIEW pages.procurement__setup_activate_price_discount IS 'Procurement > Configuration > Activate price/discount';
+
+-- Attribute-based pricing details (Configuration > Prices and discounts): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_attribute_based_pricing_details AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-attribute-based-pricing-details';
+COMMENT ON VIEW pages.procurement__setup_attribute_based_pricing_details IS 'Procurement > Configuration > Attribute-based pricing details';
+
+-- Procurement catalogs (Configuration > Catalogs): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_procurement_catalogs AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-procurement-catalogs';
+COMMENT ON VIEW pages.procurement__setup_procurement_catalogs IS 'Procurement > Configuration > Procurement catalogs';
+
+-- Supplier catalogs (Configuration > Catalogs): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_catalogs AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-catalogs';
+COMMENT ON VIEW pages.procurement__setup_supplier_catalogs IS 'Procurement > Configuration > Supplier catalogs';
+
+-- External catalogs (Configuration > Catalogs): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_external_catalogs AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-external-catalogs';
+COMMENT ON VIEW pages.procurement__setup_external_catalogs IS 'Procurement > Configuration > External catalogs';
+
+-- Charges code (Configuration > Charges): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_charges_code AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-charges-code';
+COMMENT ON VIEW pages.procurement__setup_charges_code IS 'Procurement > Configuration > Charges code';
+
+-- Supplier charges group (Configuration > Charges): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_charges_group AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-charges-group';
+COMMENT ON VIEW pages.procurement__setup_supplier_charges_group IS 'Procurement > Configuration > Supplier charges group';
+
+-- Item charge groups (Configuration > Charges): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_item_charge_groups AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-item-charge-groups';
+COMMENT ON VIEW pages.procurement__setup_item_charge_groups IS 'Procurement > Configuration > Item charge groups';
+
+-- Automatic charges (Configuration > Charges): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_automatic_charges AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-automatic-charges';
+COMMENT ON VIEW pages.procurement__setup_automatic_charges IS 'Procurement > Configuration > Automatic charges';
+
+-- Terms of delivery (Configuration > Distribution): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_terms_of_delivery AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-terms-of-delivery';
+COMMENT ON VIEW pages.procurement__setup_terms_of_delivery IS 'Procurement > Configuration > Terms of delivery';
+
+-- Modes of delivery (Configuration > Distribution): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_modes_of_delivery AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-modes-of-delivery';
+COMMENT ON VIEW pages.procurement__setup_modes_of_delivery IS 'Procurement > Configuration > Modes of delivery';
+
+-- Destination codes (Configuration > Distribution): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_destination_codes AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-destination-codes';
+COMMENT ON VIEW pages.procurement__setup_destination_codes IS 'Procurement > Configuration > Destination codes';
+
+-- Purchase transport days (Configuration > Distribution): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchase_transport_days AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchase-transport-days';
+COMMENT ON VIEW pages.procurement__setup_purchase_transport_days IS 'Procurement > Configuration > Purchase transport days';
+
+-- Base of historic (Configuration > Savings report form setup): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_base_of_historic AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-base-of-historic';
+COMMENT ON VIEW pages.procurement__setup_base_of_historic IS 'Procurement > Configuration > Base of historic';
+
+-- Commodity (Configuration > Savings report form setup): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_commodity AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-commodity';
+COMMENT ON VIEW pages.procurement__setup_commodity IS 'Procurement > Configuration > Commodity';
+
+-- Type of savings (Configuration > Savings report form setup): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_type_of_savings AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-type-of-savings';
+COMMENT ON VIEW pages.procurement__setup_type_of_savings IS 'Procurement > Configuration > Type of savings';
+
+-- Reason of negative saving (Configuration > Savings report form setup): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_reason_of_negative_saving AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-reason-of-negative-saving';
+COMMENT ON VIEW pages.procurement__setup_reason_of_negative_saving IS 'Procurement > Configuration > Reason of negative saving';
+
+-- Product relationship types (Configuration > Savings report form setup): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_product_relationship_types AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-product-relationship-types';
+COMMENT ON VIEW pages.procurement__setup_product_relationship_types IS 'Procurement > Configuration > Product relationship types';
+
+-- Solicitation type (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_solicitation_type AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-solicitation-type';
+COMMENT ON VIEW pages.procurement__setup_solicitation_type IS 'Procurement > Configuration > Solicitation type';
+
+-- Scoring method (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_scoring_method AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-scoring-method';
+COMMENT ON VIEW pages.procurement__setup_scoring_method IS 'Procurement > Configuration > Scoring method';
+
+-- Supplier reply status (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_supplier_reply_status AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-supplier-reply-status';
+COMMENT ON VIEW pages.procurement__setup_supplier_reply_status IS 'Procurement > Configuration > Supplier reply status';
+
+-- Bidding guidance items (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_bidding_guidance_items AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-bidding-guidance-items';
+COMMENT ON VIEW pages.procurement__setup_bidding_guidance_items IS 'Procurement > Configuration > Bidding guidance items';
+
+-- Purchase agreement classification (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchase_agreement_classification AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchase-agreement-classification';
+COMMENT ON VIEW pages.procurement__setup_purchase_agreement_classification IS 'Procurement > Configuration > Purchase agreement classification';
+
+-- Purchase requisition types (Configuration > Quotations): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchase_requisition_types AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchase-requisition-types';
+COMMENT ON VIEW pages.procurement__setup_purchase_requisition_types IS 'Procurement > Configuration > Purchase requisition types';
+
+-- Purchase pools (Configuration > Purchase orders): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_purchase_pools AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-purchase-pools';
+COMMENT ON VIEW pages.procurement__setup_purchase_pools IS 'Procurement > Configuration > Purchase pools';
+
+-- Return action (Configuration > Purchase orders): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_return_action AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-return-action';
+COMMENT ON VIEW pages.procurement__setup_return_action IS 'Procurement > Configuration > Return action';
+
+-- Confirming PO codes (Configuration > Purchase orders): 3 columns
+CREATE OR REPLACE VIEW pages.procurement__setup_confirming_po_codes AS
+SELECT
+  r.record_id,
+  r.data ->> 'code' AS code,
+  r.data ->> 'description' AS description,
+  r.data ->> 'status' AS status_value,
+  r.status,
+  r.version,
+  r.created_at,
+  r.created_by,
+  r.updated_at,
+  r.updated_by
+FROM record r WHERE r.module_id = 'procurement' AND r.page_id = 'setup-confirming-po-codes';
+COMMENT ON VIEW pages.procurement__setup_confirming_po_codes IS 'Procurement > Configuration > Confirming PO codes';
 
 -- ---------------------------------------------------------------------
 -- Product management
@@ -2343,7 +4578,7 @@ COMMENT ON VIEW pages.system_administration__companies IS 'System administration
 
 COMMIT;
 
--- 117 views:
+-- 234 views:
 --   pages.accounts_payable__vendor_invoices                          Accounts payable > Vendor invoices
 --   pages.accounts_payable__vendors                                  Accounts payable > Vendors
 --   pages.accounts_payable__vendor_payments                          Accounts payable > Vendor payments
@@ -2380,8 +4615,125 @@ COMMIT;
 --   pages.inventory_management__counts                               Inventory management > Counting journals
 --   pages.procurement__purchase_orders                               Procurement > Purchase orders
 --   pages.procurement__requisitions                                  Procurement > Purchase requisitions
---   pages.procurement__rfqs                                          Procurement > Requests for quotation
+--   pages.procurement__rfqs                                          Procurement > Quotations
 --   pages.procurement__agreements                                    Procurement > Purchase agreements
+--   pages.procurement__my_purchase_orders                            Procurement > My Purchase order
+--   pages.procurement__draft_purchase_orders                         Procurement > Draft purchase orders
+--   pages.procurement__in_review_purchase_orders                     Procurement > InReview purchase orders
+--   pages.procurement__approved_purchase_orders                      Procurement > Approved purchase orders
+--   pages.procurement__confirmed_purchase_orders                     Procurement > Confirm purchase orders
+--   pages.procurement__cancelled_purchase_orders                     Procurement > Cancelled purchase orders
+--   pages.procurement__grn_purchase_orders                           Procurement > GRN purchase orders
+--   pages.procurement__backorder_purchase_lines                      Procurement > Backorder purchase lines details
+--   pages.procurement__open_purchase_order_lines                     Procurement > Open purchase order lines
+--   pages.procurement__planned_purchase_orders                       Procurement > Planned purchase orders
+--   pages.procurement__planned_purchase_orders_overdue               Procurement > Planned purchase orders overdue
+--   pages.procurement__product_receipts                              Procurement > Product receipt
+--   pages.procurement__product_receipts_not_invoiced                 Procurement > Product receipts not invoiced
+--   pages.procurement__consignment_receipts                          Procurement > Products received from consignment inventory
+--   pages.procurement__my_purchase_requisitions                      Procurement > My Purchase requisitions
+--   pages.procurement__requisitions_assigned_to_me                   Procurement > Purchase requisitions assigned to me
+--   pages.procurement__purchase_requisition_details                  Procurement > Purchase requisition details
+--   pages.procurement__consolidate_requisitions                      Procurement > Consolidation Purchase requisitions
+--   pages.procurement__release_requisitions                          Procurement > Release Purchase requisitions
+--   pages.procurement__auto_release_requisitions                     Procurement > Auto Release Purchase requisitions
+--   pages.procurement__open_quotations                               Procurement > Open Quotations
+--   pages.procurement__sent_quotations                               Procurement > Sent Quotations
+--   pages.procurement__quotations_follow_up                          Procurement > Quotations follow-up
+--   pages.procurement__quotations_journals                           Procurement > Quotations journals
+--   pages.procurement__quotations_reminder                           Procurement > Quotations Reminder
+--   pages.procurement__quotations_summary                            Procurement > Quotations Summary
+--   pages.procurement__global_suppliers                              Procurement > Global Supplier
+--   pages.procurement__released_suppliers                            Procurement > Released Supplier
+--   pages.procurement__inactive_suppliers                            Procurement > Inactive Supplier
+--   pages.procurement__approved_supplier_item                        Procurement > Approved Supplier vs item
+--   pages.procurement__approved_supplier_category                    Procurement > Approved Supplier vs Category
+--   pages.procurement__supplier_onboarding                           Procurement > Supplier Onboarding
+--   pages.procurement__supplier_portal_requests                      Procurement > Supplier Portal requests
+--   pages.procurement__agreement_fulfillment                         Procurement > Purchase agreement fulfillment
+--   pages.procurement__consignment_orders                            Procurement > Consignment orders
+--   pages.procurement__inventory_ownership_change                    Procurement > Inventory ownership change
+--   pages.procurement__grn_register                                  Procurement > GRN Register
+--   pages.procurement__receiving_register                            Procurement > Transaction Receiving Register
+--   pages.procurement__global_receiving_register                     Procurement > Global Transaction Receiving Register
+--   pages.procurement__posting_confirmation                          Procurement > Confirmation
+--   pages.procurement__posting_product_receipt                       Procurement > Product receipt
+--   pages.procurement__posting_receipts_list                         Procurement > Receipts list
+--   pages.procurement__purchase_receiving_log                        Procurement > Purchase receiving log
+--   pages.procurement__po_ledger_posting                             Procurement > Ledger posting for purchase orders
+--   pages.procurement__report_suppliers                              Procurement > Suppliers
+--   pages.procurement__report_supplier_base_data                     Procurement > Supplier base data
+--   pages.procurement__report_supplier_phone_list                    Procurement > Supplier phone list
+--   pages.procurement__report_supplier_bank_accounts                 Procurement > Supplier Bank Account Inquiry
+--   pages.procurement__report_supplier_certifications                Procurement > Supplier certification inquiry
+--   pages.procurement__report_supplier_detail                        Procurement > Supplier detail report
+--   pages.procurement__report_categories                             Procurement > Categories
+--   pages.procurement__report_suppliers_by_category                  Procurement > Suppliers by category
+--   pages.procurement__report_commodity_codes                        Procurement > Commodity codes by category
+--   pages.procurement__report_open_lines_by_date                     Procurement > Open PO lines by delivery date report
+--   pages.procurement__report_open_lines_by_item                     Procurement > Open PO lines by item report
+--   pages.procurement__report_open_lines_by_supplier                 Procurement > Open PO lines by Supplier report
+--   pages.procurement__report_open_po                                Procurement > Open PO report
+--   pages.procurement__report_agreement_fulfillment                  Procurement > Purchase agreement fulfillment report
+--   pages.procurement__report_supplier_item_stats                    Procurement > Supplier/Item statistics
+--   pages.procurement__report_item_supplier_stats                    Procurement > Item/Supplier statistics
+--   pages.procurement__report_top_suppliers                          Procurement > Top Suppliers
+--   pages.procurement__report_supplier_performance                   Procurement > Supplier Performance Report
+--   pages.procurement__report_quotes_item_supplier                   Procurement > Quotations item/Supplier
+--   pages.procurement__report_quotes_supplier_item                   Procurement > Quotations Supplier/item
+--   pages.procurement__report_quote_supplier_performance             Procurement > Supplier performance
+--   pages.procurement__report_cost_comparison                        Procurement > Cost Comparison Report
+--   pages.procurement__report_requisition_stats                      Procurement > Purchase requisition statistics
+--   pages.procurement__report_supply_risk                            Procurement > Supply risk assessment
+--   pages.procurement__report_purchase_orders                        Procurement > Purchase order report
+--   pages.procurement__report_savings                                Procurement > Savings Report
+--   pages.procurement__report_requisition_analysis                   Procurement > Purchase Requisition Analyze
+--   pages.procurement__report_requisition_details                    Procurement > Purchase requisition details
+--   pages.procurement__report_pr_to_po_log                           Procurement > PR to PO creation logs
+--   pages.procurement__finalize_purchase_orders                      Procurement > Finalize purchase orders
+--   pages.procurement__create_direct_delivery                        Procurement > Create direct delivery
+--   pages.procurement__create_rush_orders                            Procurement > Create rush orders
+--   pages.procurement__setup_procurement_configuration               Procurement > Procurement configuration
+--   pages.procurement__setup_procurement_authorization_process       Procurement > Procurement Authorization process
+--   pages.procurement__setup_supplier_groups                         Procurement > Supplier groups
+--   pages.procurement__setup_supplier_reasons                        Procurement > Supplier reasons
+--   pages.procurement__setup_supplier_evaluation_criteria            Procurement > Supplier evaluation criteria
+--   pages.procurement__setup_certification_type                      Procurement > Certification type
+--   pages.procurement__setup_line_of_business                        Procurement > Line of business
+--   pages.procurement__setup_supplier_classification                 Procurement > Supplier classification
+--   pages.procurement__setup_supplier_subtype_classification         Procurement > Supplier subtype classification
+--   pages.procurement__setup_information_for_suppliers_responding_to_posProcurement > Information for Suppliers responding to POs
+--   pages.procurement__setup_po_supplier_report_format_setup         Procurement > PO Supplier report format setup
+--   pages.procurement__setup_purchase_requisition_permissions        Procurement > Purchase requisition permissions
+--   pages.procurement__setup_purchasing_policies                     Procurement > Purchasing policies
+--   pages.procurement__setup_trade_agreement_journal_names           Procurement > Trade agreement journal names
+--   pages.procurement__setup_activate_price_discount                 Procurement > Activate price/discount
+--   pages.procurement__setup_attribute_based_pricing_details         Procurement > Attribute-based pricing details
+--   pages.procurement__setup_procurement_catalogs                    Procurement > Procurement catalogs
+--   pages.procurement__setup_supplier_catalogs                       Procurement > Supplier catalogs
+--   pages.procurement__setup_external_catalogs                       Procurement > External catalogs
+--   pages.procurement__setup_charges_code                            Procurement > Charges code
+--   pages.procurement__setup_supplier_charges_group                  Procurement > Supplier charges group
+--   pages.procurement__setup_item_charge_groups                      Procurement > Item charge groups
+--   pages.procurement__setup_automatic_charges                       Procurement > Automatic charges
+--   pages.procurement__setup_terms_of_delivery                       Procurement > Terms of delivery
+--   pages.procurement__setup_modes_of_delivery                       Procurement > Modes of delivery
+--   pages.procurement__setup_destination_codes                       Procurement > Destination codes
+--   pages.procurement__setup_purchase_transport_days                 Procurement > Purchase transport days
+--   pages.procurement__setup_base_of_historic                        Procurement > Base of historic
+--   pages.procurement__setup_commodity                               Procurement > Commodity
+--   pages.procurement__setup_type_of_savings                         Procurement > Type of savings
+--   pages.procurement__setup_reason_of_negative_saving               Procurement > Reason of negative saving
+--   pages.procurement__setup_product_relationship_types              Procurement > Product relationship types
+--   pages.procurement__setup_solicitation_type                       Procurement > Solicitation type
+--   pages.procurement__setup_scoring_method                          Procurement > Scoring method
+--   pages.procurement__setup_supplier_reply_status                   Procurement > Supplier reply status
+--   pages.procurement__setup_bidding_guidance_items                  Procurement > Bidding guidance items
+--   pages.procurement__setup_purchase_agreement_classification       Procurement > Purchase agreement classification
+--   pages.procurement__setup_purchase_requisition_types              Procurement > Purchase requisition types
+--   pages.procurement__setup_purchase_pools                          Procurement > Purchase pools
+--   pages.procurement__setup_return_action                           Procurement > Return action
+--   pages.procurement__setup_confirming_po_codes                     Procurement > Confirming PO codes
 --   pages.product_management__products                               Product management > Global Products
 --   pages.product_management__matrix_products                        Product management > Matrix Products
 --   pages.product_management__products_by_category                   Product management > Products by category

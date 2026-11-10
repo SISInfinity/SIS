@@ -163,6 +163,22 @@ Product management (a page can also name a sub-menu in `subgroup`, shown as a th
 
 Matrix Products is not in the menu (`inMenu: false`); it opens from a product's action pane under Variants > Matrix products, and from search.
 
+### Procurement menus
+
+Procurement has nine menus, each with its pages and sub-menus (defined in `core/registry.ts`, `PROC_ENTRIES`):
+
+- **Purchase orders**: Purchase orders, My Purchase order, Draft / InReview / Approved / Confirm / Cancelled / GRN purchase orders; *Follow-up* (Backorder purchase lines details, Open purchase order lines); *Planned purchase orders* (Planned purchase orders, Planned purchase orders overdue); *Receiving products* (Product receipt, Product receipts not invoiced, Products received from consignment inventory).
+- **Purchase requisitions**: Purchase requisitions, My Purchase requisitions; *Follow-up* (assigned to me, details); *Purchase requisition processing* (Consolidation, Release, Auto Release).
+- **Quotations**: Quotations, Open Quotations; *Follow-up* (Sent, follow-up, journals, Reminder, Summary).
+- **Suppliers**: Global / Released / Inactive Supplier; *Supplier/item relations* (Approved Supplier vs item, vs Category); *Supplier Portal* (Supplier Onboarding, Supplier Portal requests).
+- **Purchase agreements**: Purchase agreements, Purchase agreement fulfillment.
+- **Consignment**: Consignment orders, Inventory ownership change.
+- **Inquiries and reports**: GRN Register, Transaction Receiving Register, Global Transaction Receiving Register, and the sub-menus Order posting, Transaction reports, Supplier reports, Procurement category reports, Status, Supplier statistics, Quotations statistics, Purchase requisition statistics and Supply risk assessment.
+- **Tasks**: Finalize purchase orders, Create direct delivery, Create rush orders.
+- **Configuration**: Procurement configuration, Procurement Authorization process, and code lists under Suppliers, Supplier collaboration, Policies, Prices and discounts, Catalogs, Charges, Distribution, Savings report form setup, Quotations and Purchase orders.
+
+**Filtered views.** Pages such as *Draft purchase orders*, *GRN purchase orders*, *My Purchase order*, *Purchase requisitions assigned to me*, *Open Quotations*, *Inactive Supplier*, *Backorder purchase lines details* and *Product receipts not invoiced* are views (`PageDef.view`): they show another page's records filtered by status and/or by the signed-in user ("My ..." pages match the buyer, requester or approver), and open, save and delete those records on the source page, so a draft confirmed from *Draft purchase orders* leaves that list. The SQL view for each (`db/views.sql`) selects from the source page with the same status filter. Purchase order statuses: Draft, In review, Approved, Confirmed, Partially received, Received, Invoiced, Cancelled.
+
 ### Released Products
 
 `#/m/product-management/released-products` opens the product list for the company shown in the header: number, name, category, type, primary category, brand, base UoM, barcode, sales price, primary vendor, stocked, lifecycle status and completeness (purchase price, released-to companies and last change are in the column chooser), with search, status filters, sorting and CSV export. Click a product to open it (`/AE01-FG-000012`); **All products** goes back, the arrows step through the list, and the *Released to* company chips switch to another company's values for the same product. The details form has ten sections: General, Classification, Units & Physical, Variants, Inventory, Procurement, Sales, Manufacturing, Costing & Planning, and Lifecycle & Workflow.

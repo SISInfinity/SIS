@@ -74,6 +74,12 @@ export interface PageDef {
   headerFields?: readonly string[];
   /** Post-processing hook to keep generated fields consistent (due dates, values, overdue status). */
   derive?: (row: Row, rng: () => number, i: number) => void;
+  /**
+   * A filtered view of another page in the same module (e.g. Draft purchase orders): it shows that page's
+   * records with the given statuses and/or where `mine` (a field) is the signed-in user, and opens, saves
+   * and deletes them there. Views keep no records of their own.
+   */
+  view?: { page: string; status?: readonly string[]; mine?: string };
 }
 
 /** A command in a page's action pane. */

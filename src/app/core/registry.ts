@@ -124,6 +124,316 @@ const PRODUCT_PANE: readonly PaneTab[] = [
   },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Procurement — menus, sub-menus and pages.                           */
+/* ------------------------------------------------------------------ */
+const PROC_MENUS = ['Purchase orders', 'Purchase requisitions', 'Quotations', 'Suppliers', 'Purchase agreements', 'Consignment', 'Inquiries and reports', 'Tasks', 'Configuration'];
+const PO_STATUSES = ['Draft', 'In review', 'Approved', 'Confirmed', 'Partially received', 'Received', 'Invoiced', 'Cancelled'];
+const PR_STATUSES = ['Draft', 'In review', 'Approved', 'Rejected', 'Ordered'];
+const RFQ_STATUSES = ['Draft', 'Sent', 'Bids received', 'Awarded', 'Closed'];
+const SUPPLIER_STATUSES = ['Active', 'On hold', 'Inactive'];
+const SUPPLIER_GROUPS = ['Local suppliers', 'GCC suppliers', 'International', 'Service providers', 'Intercompany', 'One-time suppliers'];
+const CATEGORY_NAMES = ['Raw materials', 'Electrical', 'Packaging', 'Safety and PPE', 'IT hardware', 'Facility services', 'Logistics services', 'Lubricants', 'Spare parts', 'Office supplies'];
+const COUNTRIES = ['AE · United Arab Emirates', 'SA · Saudi Arabia', 'OM · Oman', 'IN · India', 'CN · China', 'DE · Germany', 'TR · Turkey', 'IT · Italy'];
+/** Signed-in users show up as buyers, requesters and approvers on some rows, so "My ..." pages have records. */
+const ME = (i: number) => (i % 6 === 0 ? 'Admin' : i % 9 === 0 ? 'Super Admin' : '');
+
+/** Column sets for the procurement pages, by kind. */
+const PROC_KINDS: Record<string, () => { cols: ColumnDef[]; title: string; noun: string; count: number; derive?: PageDef['derive'] }> = {
+  poLines: () => ({ noun: 'order line', title: 'item', count: 60, cols: [
+    pat('id', 'Purchase order', 'PO-######', { type: 'id', width: 132, readonly: true }), num('line', 'Line', 1, 12), txt('item', 'Item', 'items', { width: 200 }),
+    txt('supplier', 'Supplier', 'vendors', { width: 210 }), num('ordered', 'Ordered qty', 10, 900), num('received', 'Received qty', 0, 600),
+    derived(num('remaining', 'Remaining qty', 0, 0)), dt('delivery', 'Delivery date', -40, 60), money('amount', 'Line amount', 200, 90000),
+    status(['Open', 'Backordered', 'Partially received'], [3, 2, 2])],
+    derive: (r) => { r['received'] = Math.min(Number(r['received']), Number(r['ordered'])); r['remaining'] = Number(r['ordered']) - Number(r['received']); } }),
+  planned: () => ({ noun: 'planned order', title: 'item', count: 40, cols: [
+    id('PLO-', 'Planned order'), txt('item', 'Item', 'items', { width: 200 }), txt('supplier', 'Supplier', 'vendors', { width: 210 }), num('qty', 'Quantity', 10, 800),
+    dt('requirement', 'Requirement date', -20, 60), dt('orderDate', 'Order date', -30, 40), txt('warehouse', 'Warehouse', 'warehouses', { width: 170 }),
+    status(['Planned', 'Approved', 'Firmed', 'Overdue'], [4, 2, 1, 0])],
+    derive: (r) => { if (r['status'] !== 'Firmed' && daysBetween(String(r['orderDate']), TODAY) > 0) r['status'] = 'Overdue'; } }),
+  receipt: () => ({ noun: 'product receipt', title: 'supplier', count: 70, cols: [
+    id('GRN-', 'Product receipt'), pat('po', 'Purchase order', 'PO-######'), txt('supplier', 'Supplier', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }),
+    num('qty', 'Received qty', 5, 600), dt('date', 'Receipt date', -60, 0), txt('warehouse', 'Warehouse', 'warehouses', { width: 170 }), money('amount', 'Amount', 300, 85000),
+    status(['Posted', 'Invoiced', 'Not invoiced'], [2, 4, 2])] }),
+  consignRecv: () => ({ noun: 'consignment receipt', title: 'supplier', count: 30, cols: [
+    id('CRC-', 'Receipt'), txt('supplier', 'Owner (supplier)', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }), num('qty', 'Quantity', 5, 400),
+    dt('date', 'Received', -60, 0), txt('warehouse', 'Warehouse', 'warehouses', { width: 170 }), status(['Received', 'Ownership changed', 'Returned'], [4, 2, 1])] }),
+  prLines: () => ({ noun: 'requisition line', title: 'item', count: 70, cols: [
+    pat('id', 'Requisition', 'PRQ-######', { type: 'id', width: 132, readonly: true }), num('line', 'Line', 1, 8), txt('item', 'Item', 'items', { width: 200 }),
+    list('category', 'Procurement category', CATEGORY_NAMES, { width: 170 }), num('qty', 'Quantity', 1, 300), money('amount', 'Estimated amount', 100, 40000),
+    txt('requester', 'Requester', 'people', { width: 160 }), list('supplier', 'Suggested supplier', POOLS['vendors'], { width: 210 }), status(PR_STATUSES, [1, 3, 2, 0.5, 4])] }),
+  prProcess: () => ({ noun: 'processing run', title: 'category', count: 18, cols: [
+    id('PRP-', 'Run'), list('category', 'Procurement category', CATEGORY_NAMES, { width: 170 }), num('requisitions', 'Requisitions', 1, 25), num('lines', 'Lines', 2, 80),
+    txt('buyer', 'Buyer', 'people', { width: 160 }), dt('date', 'Run date', -30, 0), money('amount', 'Amount', 1000, 250000), status(['Pending', 'Processed', 'Failed'], [2, 5, 0.5])] }),
+  rfqFollow: () => ({ noun: 'quotation reply', title: 'supplier', count: 45, cols: [
+    pat('id', 'Quotation', 'RFQ-######', { type: 'id', width: 132, readonly: true }), txt('supplier', 'Supplier', 'vendors', { width: 210 }), dt('sent', 'Sent', -40, 0),
+    dt('reply', 'Reply due', -5, 25), money('amount', 'Quoted amount', 500, 180000), num('reminders', 'Reminders', 0, 3), status(['Sent', 'Replied', 'Declined', 'No reply'], [3, 4, 1, 1])] }),
+  supplier: () => ({ noun: 'supplier', title: 'name', count: 18, cols: [
+    id('SUP-', 'Supplier'), cyc('name', 'Supplier name', POOLS['vendors'], { width: 220, required: true }), list('group', 'Supplier group', SUPPLIER_GROUPS, { width: 170 }),
+    list('country', 'Country', COUNTRIES, { width: 180 }), list('category', 'Main category', CATEGORY_NAMES, { width: 170 }), txt('currency', 'Currency', 'currencies', { width: 100 }),
+    txt('terms', 'Payment terms', 'terms', { width: 130 }), status(SUPPLIER_STATUSES, [7, 1, 1.5])] }),
+  releasedSupplier: () => ({ noun: 'released supplier', title: 'supplier', count: 30, cols: [
+    pat('id', 'Supplier account', 'AE01-SUP-####', { type: 'id', width: 150, readonly: true }), txt('supplier', 'Supplier', 'vendors', { width: 220 }),
+    list('company', 'Company', ['AE01', 'AE02', 'OM01', 'SA01'], { width: 100 }), list('group', 'Supplier group', SUPPLIER_GROUPS, { width: 170 }),
+    txt('currency', 'Currency', 'currencies', { width: 100 }), txt('terms', 'Payment terms', 'terms', { width: 130 }), money('balance', 'Open balance', 0, 240000),
+    status(['Active', 'On hold', 'Blocked'], [7, 1, 0.5])],
+    derive: (r) => { r['id'] = `${r['company']}-${String(r['id']).slice(-8)}`; } }),
+  relation: () => ({ noun: 'approved supplier', title: 'supplier', count: 40, cols: [
+    id('ASL-', 'Approval'), txt('supplier', 'Supplier', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }), dt('from', 'Approved from', -500, -10),
+    dt('to', 'Approved to', 30, 700), list('level', 'Approval', ['Approved', 'Preferred', 'Single source'], { width: 140 }), status(['Active', 'Expired', 'Suspended'], [6, 1, 0.5])] }),
+  relationCat: () => ({ noun: 'approved supplier', title: 'supplier', count: 30, cols: [
+    id('ASC-', 'Approval'), txt('supplier', 'Supplier', 'vendors', { width: 210 }), list('category', 'Procurement category', CATEGORY_NAMES, { width: 180 }),
+    dt('from', 'Approved from', -500, -10), dt('to', 'Approved to', 30, 700), list('level', 'Approval', ['Approved', 'Preferred', 'Single source'], { width: 140 }),
+    status(['Active', 'Expired', 'Suspended'], [6, 1, 0.5])] }),
+  portal: () => ({ noun: 'request', title: 'supplier', count: 28, cols: [
+    id('SPR-', 'Request'), list('supplier', 'Supplier', POOLS['vendors'], { width: 210 }), list('type', 'Request type', ['New supplier', 'Bank account change', 'Address change', 'Add contact', 'Certificate upload', 'Category change'], { width: 180 }),
+    txt('contact', 'Contact', 'people', { width: 160 }), dt('submitted', 'Submitted', -45, 0), status(['Submitted', 'In review', 'Approved', 'Rejected'], [2, 2, 4, 1])] }),
+  onboarding: () => ({ noun: 'onboarding request', title: 'supplier', count: 16, cols: [
+    id('ONB-', 'Onboarding'), list('supplier', 'Prospective supplier', ['Sahara Valves', 'Peninsula Cables', 'Blue Lagoon Chemicals', 'Kestrel Automation', 'Al Waha Pallets', 'Orion Safety Gear', 'Saffron Print House', 'Tidewater Pumps'], { width: 210 }),
+    list('country', 'Country', COUNTRIES, { width: 180 }), list('category', 'Category', CATEGORY_NAMES, { width: 170 }), txt('owner', 'Procurement owner', 'people', { width: 160 }),
+    dt('submitted', 'Submitted', -60, 0), pct('progress', 'Checklist done', 10, 100), status(['Invited', 'Questionnaire', 'Due diligence', 'Approved', 'Rejected'], [1, 2, 2, 3, 0.5])] }),
+  fulfillment: () => ({ noun: 'agreement fulfillment', title: 'supplier', count: 26, cols: [
+    pat('id', 'Agreement', 'AGR-######', { type: 'id', width: 132, readonly: true }), txt('supplier', 'Supplier', 'vendors', { width: 210 }), money('committed', 'Committed', 50000, 2400000),
+    derived(money('released', 'Released', 0, 0)), pct('fulfilled', 'Fulfilled', 5, 100), dt('to', 'Valid to', -20, 400), status(['On track', 'Behind', 'Completed'], [4, 2, 1])],
+    derive: (r) => { r['released'] = r2(Number(r['committed']) * Number(r['fulfilled']) / 100); } }),
+  consignOrder: () => ({ noun: 'consignment order', title: 'supplier', count: 24, cols: [
+    id('CNO-', 'Consignment order'), txt('supplier', 'Owner (supplier)', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }), num('qty', 'Quantity', 10, 500),
+    dt('date', 'Order date', -60, 0), dt('delivery', 'Expected', -5, 40), txt('warehouse', 'Warehouse', 'warehouses', { width: 170 }), status(['Open', 'Partially received', 'Received', 'Cancelled'], [3, 2, 4, 0.5])] }),
+  ownership: () => ({ noun: 'ownership change', title: 'supplier', count: 22, cols: [
+    id('OWN-', 'Ownership change'), txt('supplier', 'From owner (supplier)', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }), num('qty', 'Quantity', 1, 300),
+    dt('date', 'Date', -60, 0), money('amount', 'Value', 200, 60000), status(['Draft', 'Posted', 'Invoiced'], [1, 3, 3])] }),
+  txn: () => ({ noun: 'entry', title: 'supplier', count: 60, cols: [
+    pat('id', 'Document', 'GRN-######', { type: 'id', width: 132, readonly: true }), dt('date', 'Date', -90, 0), pat('po', 'Purchase order', 'PO-######'),
+    txt('supplier', 'Supplier', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 190 }), num('qty', 'Quantity', 1, 600), money('amount', 'Amount', 100, 90000),
+    txt('user', 'Posted by', 'people', { width: 150 }), status(['Posted', 'Reversed'], [12, 1])] }),
+  postingDoc: () => ({ noun: 'document', title: 'supplier', count: 50, cols: [
+    pat('id', 'Document', 'DOC-######', { type: 'id', width: 132, readonly: true }), pat('po', 'Purchase order', 'PO-######'), txt('supplier', 'Supplier', 'vendors', { width: 210 }),
+    dt('date', 'Posted', -90, 0), num('lines', 'Lines', 1, 15), money('amount', 'Amount', 300, 200000), txt('user', 'Posted by', 'people', { width: 150 }), status(['Posted', 'Printed', 'Sent'], [3, 2, 3])] }),
+  ledger: () => ({ noun: 'posting', title: 'account', count: 60, cols: [
+    pat('id', 'Voucher', 'PV-######', { type: 'id', width: 132, readonly: true }), pat('po', 'Purchase order', 'PO-######'), dt('date', 'Date', -90, 0),
+    list('account', 'Ledger account', ['130100 Inventory – raw materials', '210100 Accounts payable', '220100 VAT payable', '510100 Cost of goods sold', '210300 Accrued liabilities'], { width: 230 }),
+    money('debit', 'Debit', 0, 60000), money('credit', 'Credit', 0, 60000), list('postingType', 'Posting type', ['Product receipt', 'Purchase accrual', 'Vendor invoice', 'Purchase expenditure'], { width: 170 })] }),
+  supplierRep: () => ({ noun: 'supplier', title: 'name', count: 18, cols: [
+    pat('id', 'Supplier', 'SUP-######', { type: 'id', width: 132, readonly: true }), cyc('name', 'Supplier name', POOLS['vendors'], { width: 220 }), list('group', 'Supplier group', SUPPLIER_GROUPS, { width: 170 }),
+    list('country', 'Country', COUNTRIES, { width: 180 }), pat('phone', 'Phone', '+971 4 ### ####'), txt('contact', 'Contact', 'people', { width: 160 }), status(SUPPLIER_STATUSES, [7, 1, 1.5])] }),
+  supplierBank: () => ({ noun: 'bank account', title: 'supplier', count: 18, cols: [
+    pat('id', 'Supplier', 'SUP-######', { type: 'id', width: 132, readonly: true }), cyc('supplier', 'Supplier', POOLS['vendors'], { width: 220 }),
+    list('bank', 'Bank', ['Emirates Coastal Bank', 'Gulf Union Bank', 'Peninsula Trust', 'Oman Harbour Bank', 'Riyadh Merchant Bank'], { width: 190 }),
+    pat('iban', 'IBAN (last digits)', '•••• ####'), txt('currency', 'Currency', 'currencies', { width: 100 }), dt('verified', 'Verified on', -400, 0), status(['Verified', 'Pending verification', 'Rejected'], [6, 1, 0.3])] }),
+  supplierCert: () => ({ noun: 'certification', title: 'supplier', count: 30, cols: [
+    id('CRT-', 'Certificate'), txt('supplier', 'Supplier', 'vendors', { width: 220 }), list('type', 'Certification type', ['ISO 9001', 'ISO 14001', 'ISO 45001', 'Halal', 'CE marking', 'Trade licence'], { width: 170 }),
+    dt('issued', 'Issued', -900, -30), dt('expires', 'Expires', -30, 900), status(['Valid', 'Expiring', 'Expired'], [6, 1, 1])] }),
+  categoryRep: () => ({ noun: 'category', title: 'category', count: 10, cols: [
+    pat('id', 'Code', 'CAT-###', { type: 'id', width: 110, readonly: true }), cyc('category', 'Procurement category', CATEGORY_NAMES, { width: 200 }),
+    list('parent', 'Parent', ['Direct procurement', 'Indirect procurement', 'Services'], { width: 170 }), num('suppliers', 'Suppliers', 1, 12),
+    pat('commodity', 'Commodity code', '####.##'), money('spend', 'Spend (12 months)', 20000, 3200000)] }),
+  supplierByCat: () => ({ noun: 'supplier', title: 'supplier', count: 36, cols: [
+    pat('id', 'Line', 'SBC-####', { type: 'id', width: 110, readonly: true }), list('category', 'Procurement category', CATEGORY_NAMES, { width: 190 }), txt('supplier', 'Supplier', 'vendors', { width: 220 }),
+    list('level', 'Approval', ['Approved', 'Preferred', 'Single source'], { width: 140 }), money('spend', 'Spend (12 months)', 5000, 900000)] }),
+  openLines: () => ({ noun: 'open line', title: 'item', count: 60, cols: [
+    pat('id', 'Purchase order', 'PO-######', { type: 'id', width: 132, readonly: true }), num('line', 'Line', 1, 12), txt('item', 'Item', 'items', { width: 200 }),
+    txt('supplier', 'Supplier', 'vendors', { width: 210 }), dt('delivery', 'Delivery date', -30, 60), num('remaining', 'Remaining qty', 1, 500), money('amount', 'Open amount', 100, 80000),
+    status(['On time', 'Late', 'Due this week'], [5, 2, 2])] }),
+  stats: () => ({ noun: 'statistic', title: 'supplier', count: 30, cols: [
+    pat('id', 'Line', 'STA-####', { type: 'id', width: 110, readonly: true }), txt('supplier', 'Supplier', 'vendors', { width: 210 }), txt('item', 'Item', 'items', { width: 200 }),
+    num('orders', 'Orders', 1, 60), num('qty', 'Quantity', 10, 9000), money('amount', 'Purchase amount', 2000, 900000), pct('onTime', 'On-time delivery', 60, 100), pct('quality', 'Quality accepted', 80, 100)] }),
+  quoteStats: () => ({ noun: 'quotation statistic', title: 'supplier', count: 30, cols: [
+    pat('id', 'Quotation', 'RFQ-######', { type: 'id', width: 132, readonly: true }), txt('item', 'Item', 'items', { width: 200 }), txt('supplier', 'Supplier', 'vendors', { width: 210 }),
+    money('quoted', 'Quoted price', 5, 2500), money('best', 'Best price', 5, 2500), derived(pct('variance', 'Above best', 0, 0)), num('leadTime', 'Lead time (days)', 3, 60), status(['Awarded', 'Not awarded'], [1, 2])],
+    derive: (r) => { const q = Number(r['quoted']), b = Math.min(Number(r['best']), q); r['best'] = b; r['variance'] = b ? Math.round((q - b) / b * 1000) / 10 : 0; } }),
+  savings: () => ({ noun: 'saving', title: 'category', count: 20, cols: [
+    pat('id', 'Line', 'SAV-####', { type: 'id', width: 110, readonly: true }), list('category', 'Procurement category', CATEGORY_NAMES, { width: 190 }), txt('supplier', 'Supplier', 'vendors', { width: 210 }),
+    money('baseline', 'Baseline', 10000, 900000), derived(money('actual', 'Actual', 0, 0)), derived(money('saving', 'Saving', 0, 0)), pct('pct', 'Saving %', -4, 18),
+    list('type', 'Type of saving', ['Price reduction', 'Cost avoidance', 'Volume discount', 'Payment terms'], { width: 160 })],
+    derive: (r) => { const b = Number(r['baseline']), p = Number(r['pct']); r['saving'] = r2(b * p / 100); r['actual'] = r2(b - Number(r['saving'])); } }),
+  risk: () => ({ noun: 'risk assessment', title: 'supplier', count: 18, cols: [
+    pat('id', 'Assessment', 'RSK-####', { type: 'id', width: 120, readonly: true }), cyc('supplier', 'Supplier', POOLS['vendors'], { width: 220 }), list('category', 'Category', CATEGORY_NAMES, { width: 170 }),
+    num('score', 'Risk score', 8, 92), list('singleSource', 'Single source', ['No', 'No', 'Yes'], { width: 120 }), list('countryRisk', 'Country risk', ['Low', 'Low', 'Medium', 'High'], { width: 120 }),
+    money('spend', 'Spend at risk', 5000, 900000), status(['Low', 'Medium', 'High'], [5, 3, 1])],
+    derive: (r) => { const s = Number(r['score']); r['status'] = s >= 70 ? 'High' : s >= 40 ? 'Medium' : 'Low'; } }),
+  prStats: () => ({ noun: 'statistic', title: 'department', count: 9, cols: [
+    pat('id', 'Line', 'PRS-##', { type: 'id', width: 100, readonly: true }), cyc('department', 'Department', POOLS['departments'], { width: 170 }), num('requisitions', 'Requisitions', 4, 90),
+    num('approved', 'Approved', 2, 70), num('rejected', 'Rejected', 0, 9), num('cycle', 'Avg approval (days)', 1, 9), money('amount', 'Amount', 10000, 900000)] }),
+  prPoLog: () => ({ noun: 'log entry', title: 'requisition', count: 40, cols: [
+    id('LOG-', 'Log'), pat('requisition', 'Requisition', 'PRQ-######'), pat('po', 'Purchase order', 'PO-######'), dt('date', 'Created on', -60, 0),
+    txt('user', 'Created by', 'people', { width: 150 }), num('lines', 'Lines', 1, 12), status(['Created', 'Partially created', 'Failed'], [8, 1, 0.5])] }),
+  poReport: () => ({ noun: 'purchase order', title: 'supplier', count: 50, cols: [
+    pat('id', 'Purchase order', 'PO-######', { type: 'id', width: 132, readonly: true }), txt('supplier', 'Supplier', 'vendors', { width: 210 }), dt('date', 'Order date', -120, 0),
+    list('category', 'Procurement category', CATEGORY_NAMES, { width: 170 }), txt('buyer', 'Buyer', 'people', { width: 150 }), money('amount', 'Amount', 500, 300000), status(PO_STATUSES, [1, 1, 1, 3, 2, 3, 4, 0.5])] }),
+  task: () => ({ noun: 'task', title: 'supplier', count: 20, cols: [
+    id('TSK-', 'Task'), pat('po', 'Purchase order', 'PO-######'), txt('supplier', 'Supplier', 'vendors', { width: 210 }), dt('due', 'Due', -5, 20),
+    txt('owner', 'Assigned to', 'people', { width: 160 }), money('amount', 'Amount', 300, 120000), status(['Open', 'In progress', 'Done'], [3, 2, 2])] }),
+};
+
+/** Configuration code lists: sample codes and descriptions. */
+const PROC_SETUP: Record<string, [string, string][]> = {
+  'Procurement configuration': [['General', 'Default purchase order type: Purchase order'], ['Approvals', 'Workflow required for purchase orders over AED 25,000'], ['Receiving', 'Over-delivery tolerance 5%'], ['Matching', 'Three-way matching for stocked items'], ['Numbering', 'Purchase orders PO-######, requisitions PRQ-######'], ['Charges', 'Apply automatic charges on confirmation']],
+  'Procurement Authorization process': [['PO-L1', 'Buyer up to AED 25,000'], ['PO-L2', 'Procurement manager up to AED 250,000'], ['PO-L3', 'Finance director above AED 250,000'], ['PR-L1', 'Line manager approves requisitions'], ['PR-L2', 'Budget owner over AED 50,000'], ['SUP-NEW', 'New supplier: procurement and finance']],
+  'Supplier groups': SUPPLIER_GROUPS.map((g, i) => [`SG-${String(i + 1).padStart(2, '0')}`, g]),
+  'Supplier reasons': [['HOLD-QA', 'On hold: quality issue'], ['HOLD-DOC', 'On hold: missing documents'], ['BLOCK-FRAUD', 'Blocked: suspected fraud'], ['INACT-NOUSE', 'Inactive: no purchases in 24 months'], ['REACT', 'Reactivated after review']],
+  'Supplier evaluation criteria': [['QUAL', 'Quality of goods received'], ['OTD', 'On-time delivery'], ['PRICE', 'Price competitiveness'], ['RESP', 'Responsiveness'], ['ESG', 'Sustainability and compliance']],
+  'Certification type': [['ISO9001', 'ISO 9001 Quality management'], ['ISO14001', 'ISO 14001 Environmental'], ['ISO45001', 'ISO 45001 Health and safety'], ['HALAL', 'Halal certificate'], ['CE', 'CE marking'], ['TL', 'Trade licence']],
+  'Line of business': [['MANUF', 'Manufacturer'], ['DIST', 'Distributor'], ['SERV', 'Service provider'], ['CONTR', 'Contractor'], ['LOGI', 'Logistics provider']],
+  'Supplier classification': [['STRAT', 'Strategic'], ['PREF', 'Preferred'], ['APPR', 'Approved'], ['TRANS', 'Transactional'], ['TEMP', 'Temporary']],
+  'Supplier subtype classification': [['SME', 'Small and medium enterprise'], ['LOCAL', 'Local (in-country value)'], ['GOV', 'Government entity'], ['NONPROFIT', 'Non-profit'], ['INTL', 'International group']],
+  'Information for Suppliers responding to POs': [['ACK', 'Acknowledge within 2 working days'], ['DATE', 'Confirm or propose delivery dates'], ['PRICE', 'Price changes need buyer approval'], ['DOCS', 'Attach packing list and certificate of origin']],
+  'PO Supplier report format setup': [['PO-STD', 'Purchase order – standard A4'], ['PO-BIL', 'Purchase order – bilingual'], ['PO-SVC', 'Purchase order – services'], ['PO-EMAIL', 'Purchase order – email body']],
+  'Purchase requisition permissions': [['SELF', 'Employees create requisitions for themselves'], ['DEPT', 'Managers create for their department'], ['ALL', 'Procurement creates for anyone'], ['VIEW', 'Finance can view all requisitions']],
+  'Purchasing policies': [['POL-CAT', 'Catalog items must be ordered from catalogs'], ['POL-3Q', 'Three quotes above AED 50,000'], ['POL-PREF', 'Use preferred suppliers where available'], ['POL-PR', 'Requisition required before a purchase order']],
+  'Trade agreement journal names': [['PPRICE', 'Purchase price'], ['PDISC', 'Purchase line discount'], ['PMULTI', 'Multiline discount'], ['PTOTAL', 'Total discount']],
+  'Activate price/discount': [['PRICE-ITEM', 'Price by item and supplier'], ['PRICE-GRP', 'Price by item and supplier group'], ['DISC-LINE', 'Line discount by supplier'], ['DISC-TOTAL', 'Total discount by supplier']],
+  'Attribute-based pricing details': [['CU-GRADE', 'Copper grade surcharge'], ['STEEL-IDX', 'Steel index adjustment'], ['FUEL', 'Fuel surcharge'], ['FX', 'Currency adjustment']],
+  'Procurement catalogs': [['CAT-OFFICE', 'Office supplies catalog'], ['CAT-PPE', 'Safety and PPE catalog'], ['CAT-IT', 'IT hardware catalog'], ['CAT-MRO', 'Maintenance and spares catalog']],
+  'Supplier catalogs': [['SC-DESERT', 'Desert Rose Office Supplies 2026'], ['SC-FALCON', 'Falcon Electrical Trading 2026'], ['SC-SILVER', 'Silverline IT Solutions Q4'], ['SC-ATLAS', 'Atlas Fasteners price list']],
+  'External catalogs': [['EXT-PUNCH1', 'Punch-out: office supplies marketplace'], ['EXT-PUNCH2', 'Punch-out: industrial MRO store'], ['EXT-PUNCH3', 'Punch-out: IT hardware store']],
+  'Charges code': [['FRT', 'Freight'], ['INS', 'Insurance'], ['DUTY', 'Customs duty'], ['HAND', 'Handling'], ['PACK', 'Packaging'], ['CLEAR', 'Clearing charges']],
+  'Supplier charges group': [['SCG-LOCAL', 'Local suppliers: handling'], ['SCG-IMPORT', 'Import suppliers: freight, insurance, duty'], ['SCG-SERV', 'Service providers: none']],
+  'Item charge groups': [['ICG-HEAVY', 'Heavy items: freight by weight'], ['ICG-HAZ', 'Hazardous: handling surcharge'], ['ICG-STD', 'Standard items']],
+  'Automatic charges': [['AC-FRT', 'Freight 2% on import orders'], ['AC-INS', 'Insurance 0.5% on import orders'], ['AC-HAND', 'Handling AED 50 per order'], ['AC-DUTY', 'Customs duty 5% on imports']],
+  'Terms of delivery': [['EXW', 'Ex works'], ['FCA', 'Free carrier'], ['FOB', 'Free on board'], ['CIF', 'Cost, insurance and freight'], ['DAP', 'Delivered at place'], ['DDP', 'Delivered duty paid']],
+  'Modes of delivery': [['ROAD', 'Road freight'], ['SEA', 'Sea freight'], ['AIR', 'Air freight'], ['COURIER', 'Courier'], ['PICKUP', 'Customer pickup']],
+  'Destination codes': [['FUJ', 'Fujairah plant'], ['JA', 'Jebel Ali DC'], ['MUS', 'Mussafah works'], ['SHJ', 'Sharjah hub']],
+  'Purchase transport days': [['JA-FUJ', 'Jebel Ali → Fujairah: 1 day'], ['MCT-FUJ', 'Muscat → Fujairah: 2 days'], ['RUH-JA', 'Riyadh → Jebel Ali: 3 days'], ['SHA-JA', 'Shanghai → Jebel Ali: 21 days']],
+  'Base of historic': [['LASTPO', 'Last purchase order price'], ['AVG12', 'Average price, last 12 months'], ['BUDGET', 'Budget price'], ['QUOTE', 'First quotation received']],
+  'Commodity': [['COM-STEEL', 'Steel and metals'], ['COM-CABLE', 'Cables and wiring'], ['COM-PACK', 'Packaging materials'], ['COM-CHEM', 'Chemicals and lubricants'], ['COM-IT', 'IT equipment']],
+  'Type of savings': [['PRICE', 'Price reduction'], ['AVOID', 'Cost avoidance'], ['VOLUME', 'Volume discount'], ['TERMS', 'Better payment terms']],
+  'Reason of negative saving': [['MARKET', 'Market price increase'], ['URGENT', 'Urgent purchase'], ['SPEC', 'Specification change'], ['SINGLE', 'Single source']],
+  'Product relationship types': [['SUBST', 'Substitute'], ['ACCESS', 'Accessory'], ['SPARE', 'Spare part'], ['BUNDLE', 'Bundle component']],
+  'Solicitation type': [['RFQ', 'Request for quotation'], ['RFP', 'Request for proposal'], ['RFI', 'Request for information'], ['TENDER', 'Sealed tender']],
+  'Scoring method': [['PRICE100', 'Price only'], ['PQ7030', 'Price 70% / quality 30%'], ['WEIGHTED', 'Weighted criteria'], ['PASSFAIL', 'Pass / fail then lowest price']],
+  'Supplier reply status': [['PENDING', 'Awaiting reply'], ['REPLIED', 'Reply received'], ['DECLINED', 'Declined to quote'], ['LATE', 'Replied after deadline']],
+  'Bidding guidance items': [['GUIDE-PRICE', 'Quote unit price excluding VAT'], ['GUIDE-LEAD', 'State lead time in days'], ['GUIDE-VALID', 'Quotation valid for 30 days'], ['GUIDE-DOCS', 'Attach technical data sheet']],
+  'Purchase agreement classification': [['BLANKET', 'Blanket agreement'], ['FRAME', 'Framework agreement'], ['SERVICE', 'Service contract'], ['REBATE', 'Rebate agreement']],
+  'Purchase requisition types': [['CONSUME', 'Consumption'], ['REPLEN', 'Replenishment'], ['CAPEX', 'Capital expenditure'], ['SERVICE', 'Services']],
+  'Purchase pools': [['LOCAL', 'Local purchases'], ['IMPORT', 'Import purchases'], ['URGENT', 'Rush orders'], ['DIRECT', 'Direct delivery']],
+  'Return action': [['CREDIT', 'Return for credit'], ['REPLACE', 'Return for replacement'], ['REPAIR', 'Return for repair'], ['SCRAP', 'Scrap at supplier']],
+  'Confirming PO codes': [['VERBAL', 'Confirmed verbally'], ['EMAIL', 'Confirmed by email'], ['PORTAL', 'Confirmed on the supplier portal'], ['SIGNED', 'Signed copy received']],
+};
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * Procurement page list: [menu, sub-menu, page name, kind, options].
+ * kind 'view:<page>' shows another page's records filtered (status list and/or "mine" field).
+ */
+type ProcEntry = [string, string | null, string, string, { id?: string; status?: string[]; mine?: string; icon?: string }?];
+const PROC_ENTRIES: ProcEntry[] = [
+  ['Purchase orders', null, 'My Purchase order', 'view:purchase-orders', { id: 'my-purchase-orders', mine: 'buyer', icon: 'user' }],
+  ['Purchase orders', null, 'Draft purchase orders', 'view:purchase-orders', { status: ['Draft'], icon: 'edit' }],
+  ['Purchase orders', null, 'InReview purchase orders', 'view:purchase-orders', { id: 'in-review-purchase-orders', status: ['In review'], icon: 'eye' }],
+  ['Purchase orders', null, 'Approved purchase orders', 'view:purchase-orders', { status: ['Approved'], icon: 'check' }],
+  ['Purchase orders', null, 'Confirm purchase orders', 'view:purchase-orders', { id: 'confirmed-purchase-orders', status: ['Confirmed'], icon: 'badge' }],
+  ['Purchase orders', null, 'Cancelled purchase orders', 'view:purchase-orders', { status: ['Cancelled'], icon: 'x' }],
+  ['Purchase orders', null, 'GRN purchase orders', 'view:purchase-orders', { status: ['Partially received', 'Received'], icon: 'truck' }],
+  ['Purchase orders', 'Follow-up', 'Backorder purchase lines details', 'view:open-purchase-order-lines', { id: 'backorder-purchase-lines', status: ['Backordered'], icon: 'history' }],
+  ['Purchase orders', 'Follow-up', 'Open purchase order lines', 'poLines'],
+  ['Purchase orders', 'Planned purchase orders', 'Planned purchase orders', 'planned'],
+  ['Purchase orders', 'Planned purchase orders', 'Planned purchase orders overdue', 'view:planned-purchase-orders', { id: 'planned-purchase-orders-overdue', status: ['Overdue'], icon: 'alert' }],
+  ['Purchase orders', 'Receiving products', 'Product receipt', 'receipt', { id: 'product-receipts' }],
+  ['Purchase orders', 'Receiving products', 'Product receipts not invoiced', 'view:product-receipts', { id: 'product-receipts-not-invoiced', status: ['Not invoiced'], icon: 'file' }],
+  ['Purchase orders', 'Receiving products', 'Products received from consignment inventory', 'consignRecv', { id: 'consignment-receipts' }],
+  ['Purchase requisitions', null, 'My Purchase requisitions', 'view:requisitions', { id: 'my-purchase-requisitions', mine: 'requester', icon: 'user' }],
+  ['Purchase requisitions', 'Follow-up', 'Purchase requisitions assigned to me', 'view:requisitions', { id: 'requisitions-assigned-to-me', mine: 'approver', status: ['In review'], icon: 'user' }],
+  ['Purchase requisitions', 'Follow-up', 'Purchase requisition details', 'prLines', { id: 'purchase-requisition-details' }],
+  ['Purchase requisitions', 'Purchase requisition processing', 'Consolidation Purchase requisitions', 'prProcess', { id: 'consolidate-requisitions' }],
+  ['Purchase requisitions', 'Purchase requisition processing', 'Release Purchase requisitions', 'prProcess', { id: 'release-requisitions' }],
+  ['Purchase requisitions', 'Purchase requisition processing', 'Auto Release Purchase requisitions', 'prProcess', { id: 'auto-release-requisitions' }],
+  ['Quotations', null, 'Open Quotations', 'view:rfqs', { id: 'open-quotations', status: ['Draft', 'Sent', 'Bids received'], icon: 'file' }],
+  ['Quotations', 'Follow-up', 'Sent Quotations', 'view:rfqs', { id: 'sent-quotations', status: ['Sent'], icon: 'send' }],
+  ['Quotations', 'Follow-up', 'Quotations follow-up', 'rfqFollow', { id: 'quotations-follow-up' }],
+  ['Quotations', 'Follow-up', 'Quotations journals', 'rfqFollow', { id: 'quotations-journals' }],
+  ['Quotations', 'Follow-up', 'Quotations Reminder', 'rfqFollow', { id: 'quotations-reminder' }],
+  ['Quotations', 'Follow-up', 'Quotations Summary', 'quoteStats', { id: 'quotations-summary' }],
+  ['Suppliers', null, 'Global Supplier', 'supplier', { id: 'global-suppliers', icon: 'building' }],
+  ['Suppliers', null, 'Released Supplier', 'releasedSupplier', { id: 'released-suppliers', icon: 'building' }],
+  ['Suppliers', null, 'Inactive Supplier', 'view:global-suppliers', { id: 'inactive-suppliers', status: ['Inactive'], icon: 'lock' }],
+  ['Suppliers', 'Supplier/item relations', 'Approved Supplier vs item', 'relation', { id: 'approved-supplier-item' }],
+  ['Suppliers', 'Supplier/item relations', 'Approved Supplier vs Category', 'relationCat', { id: 'approved-supplier-category' }],
+  ['Suppliers', 'Supplier Portal', 'Supplier Onboarding', 'onboarding', { id: 'supplier-onboarding' }],
+  ['Suppliers', 'Supplier Portal', 'Supplier Portal requests', 'portal', { id: 'supplier-portal-requests' }],
+  ['Purchase agreements', null, 'Purchase agreement fulfillment', 'fulfillment', { id: 'agreement-fulfillment' }],
+  ['Consignment', null, 'Consignment orders', 'consignOrder'],
+  ['Consignment', null, 'Inventory ownership change', 'ownership'],
+  ['Inquiries and reports', null, 'GRN Register', 'txn', { id: 'grn-register' }],
+  ['Inquiries and reports', null, 'Transaction Receiving Register', 'txn', { id: 'receiving-register' }],
+  ['Inquiries and reports', null, 'Global Transaction Receiving Register', 'txn', { id: 'global-receiving-register' }],
+  ['Inquiries and reports', 'Order posting', 'Confirmation', 'postingDoc', { id: 'posting-confirmation' }],
+  ['Inquiries and reports', 'Order posting', 'Product receipt', 'postingDoc', { id: 'posting-product-receipt' }],
+  ['Inquiries and reports', 'Order posting', 'Receipts list', 'postingDoc', { id: 'posting-receipts-list' }],
+  ['Inquiries and reports', 'Transaction reports', 'Purchase receiving log', 'txn', { id: 'purchase-receiving-log' }],
+  ['Inquiries and reports', 'Transaction reports', 'Ledger posting for purchase orders', 'ledger', { id: 'po-ledger-posting' }],
+  ['Inquiries and reports', 'Supplier reports', 'Suppliers', 'supplierRep', { id: 'report-suppliers' }],
+  ['Inquiries and reports', 'Supplier reports', 'Supplier base data', 'supplierRep', { id: 'report-supplier-base-data' }],
+  ['Inquiries and reports', 'Supplier reports', 'Supplier phone list', 'supplierRep', { id: 'report-supplier-phone-list' }],
+  ['Inquiries and reports', 'Supplier reports', 'Supplier Bank Account Inquiry', 'supplierBank', { id: 'report-supplier-bank-accounts' }],
+  ['Inquiries and reports', 'Supplier reports', 'Supplier certification inquiry', 'supplierCert', { id: 'report-supplier-certifications' }],
+  ['Inquiries and reports', 'Supplier reports', 'Supplier detail report', 'supplierRep', { id: 'report-supplier-detail' }],
+  ['Inquiries and reports', 'Procurement category reports', 'Categories', 'categoryRep', { id: 'report-categories' }],
+  ['Inquiries and reports', 'Procurement category reports', 'Suppliers by category', 'supplierByCat', { id: 'report-suppliers-by-category' }],
+  ['Inquiries and reports', 'Procurement category reports', 'Commodity codes by category', 'categoryRep', { id: 'report-commodity-codes' }],
+  ['Inquiries and reports', 'Status', 'Open PO lines by delivery date report', 'openLines', { id: 'report-open-lines-by-date' }],
+  ['Inquiries and reports', 'Status', 'Open PO lines by item report', 'openLines', { id: 'report-open-lines-by-item' }],
+  ['Inquiries and reports', 'Status', 'Open PO lines by Supplier report', 'openLines', { id: 'report-open-lines-by-supplier' }],
+  ['Inquiries and reports', 'Status', 'Open PO report', 'poReport', { id: 'report-open-po' }],
+  ['Inquiries and reports', 'Status', 'Purchase agreement fulfillment report', 'fulfillment', { id: 'report-agreement-fulfillment' }],
+  ['Inquiries and reports', 'Supplier statistics', 'Supplier/Item statistics', 'stats', { id: 'report-supplier-item-stats' }],
+  ['Inquiries and reports', 'Supplier statistics', 'Item/Supplier statistics', 'stats', { id: 'report-item-supplier-stats' }],
+  ['Inquiries and reports', 'Supplier statistics', 'Top Suppliers', 'stats', { id: 'report-top-suppliers' }],
+  ['Inquiries and reports', 'Supplier statistics', 'Supplier Performance Report', 'stats', { id: 'report-supplier-performance' }],
+  ['Inquiries and reports', 'Quotations statistics', 'Quotations item/Supplier', 'quoteStats', { id: 'report-quotes-item-supplier' }],
+  ['Inquiries and reports', 'Quotations statistics', 'Quotations Supplier/item', 'quoteStats', { id: 'report-quotes-supplier-item' }],
+  ['Inquiries and reports', 'Quotations statistics', 'Supplier performance', 'stats', { id: 'report-quote-supplier-performance' }],
+  ['Inquiries and reports', 'Quotations statistics', 'Cost Comparison Report', 'quoteStats', { id: 'report-cost-comparison' }],
+  ['Inquiries and reports', 'Purchase requisition statistics', 'Purchase requisition statistics', 'prStats', { id: 'report-requisition-stats' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'Supply risk assessment', 'risk', { id: 'report-supply-risk' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'Purchase order report', 'poReport', { id: 'report-purchase-orders' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'Savings Report', 'savings', { id: 'report-savings' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'Purchase Requisition Analyze', 'prStats', { id: 'report-requisition-analysis' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'Purchase requisition details', 'prLines', { id: 'report-requisition-details' }],
+  ['Inquiries and reports', 'Supply risk assessment', 'PR to PO creation logs', 'prPoLog', { id: 'report-pr-to-po-log' }],
+  ['Tasks', null, 'Finalize purchase orders', 'task', { id: 'finalize-purchase-orders', icon: 'check' }],
+  ['Tasks', null, 'Create direct delivery', 'task', { id: 'create-direct-delivery', icon: 'truck' }],
+  ['Tasks', null, 'Create rush orders', 'task', { id: 'create-rush-orders', icon: 'alert' }],
+  ...([
+    [null, ['Procurement configuration', 'Procurement Authorization process']],
+    ['Suppliers', ['Supplier groups', 'Supplier reasons', 'Supplier evaluation criteria', 'Certification type', 'Line of business', 'Supplier classification', 'Supplier subtype classification']],
+    ['Supplier collaboration', ['Information for Suppliers responding to POs', 'PO Supplier report format setup']],
+    ['Policies', ['Purchase requisition permissions', 'Purchasing policies']],
+    ['Prices and discounts', ['Trade agreement journal names', 'Activate price/discount', 'Attribute-based pricing details']],
+    ['Catalogs', ['Procurement catalogs', 'Supplier catalogs', 'External catalogs']],
+    ['Charges', ['Charges code', 'Supplier charges group', 'Item charge groups', 'Automatic charges']],
+    ['Distribution', ['Terms of delivery', 'Modes of delivery', 'Destination codes', 'Purchase transport days']],
+    ['Savings report form setup', ['Base of historic', 'Commodity', 'Type of savings', 'Reason of negative saving', 'Product relationship types']],
+    ['Quotations', ['Solicitation type', 'Scoring method', 'Supplier reply status', 'Bidding guidance items', 'Purchase agreement classification', 'Purchase requisition types']],
+    ['Purchase orders', ['Purchase pools', 'Return action', 'Confirming PO codes']],
+  ] as [string | null, string[]][]).flatMap(([sub, names]) => names.map((n): ProcEntry => ['Configuration', sub, n, 'setup', { id: 'setup-' + slug(n), icon: 'settings' }])),
+];
+
+/** Builds the procurement pages in menu order: the four core pages first, then every entry above (views may point at pages listed after them). */
+function procurementPages(core: PageDef[]): PageDef[] {
+  const byId = new Map(core.map((p) => [p.id, p]));
+  const make = ([menu, sub, name, kind, o = {}]: ProcEntry): PageDef | null => {
+    const at = { group: menu, ...(sub ? { subgroup: sub } : {}), icon: o.icon };
+    const pid = o.id ?? slug(name);
+    if (kind.startsWith('view:')) return null;
+    if (kind === 'setup') {
+      const rows = PROC_SETUP[name] ?? [['CODE-01', name]];
+      return {
+        id: pid, name, noun: 'setting', ...at, count: rows.length, titleKey: 'description',
+        columns: [cyc('code', 'Code', rows.map((r) => r[0]), { width: 170, required: true }), cyc('description', 'Description', rows.map((r) => r[1]), { width: 340, required: true }), status(['Active', 'Inactive'], [9, 1])],
+      };
+    }
+    const k = PROC_KINDS[kind]();
+    return { id: pid, name, noun: k.noun, ...at, count: k.count, titleKey: k.title, columns: k.cols, derive: k.derive };
+  };
+  const built = PROC_ENTRIES.map((e) => { const pg = make(e); if (pg) byId.set(pg.id, pg); return pg; });
+  return [...core, ...PROC_ENTRIES.map(([menu, sub, name, kind, o = {}], i) => {
+    if (built[i]) return built[i]!;
+    const src = byId.get(kind.slice(5))!;
+    return { id: o.id ?? slug(name), name, noun: src.noun, group: menu, ...(sub ? { subgroup: sub } : {}), icon: o.icon, count: 0, titleKey: src.titleKey, columns: src.columns, view: { page: src.id, status: o.status, mine: o.mine } } as PageDef;
+  })];
+}
+
 export const MODULES: ModuleDef[] = [
   {
     id: 'accounts-payable', name: 'Accounts payable', icon: 'invoice-out',
@@ -612,48 +922,52 @@ export const MODULES: ModuleDef[] = [
   },
   {
     id: 'procurement', name: 'Procurement', icon: 'cart',
-    summary: 'Requisitions, purchase orders, RFQs and agreements.',
-    pages: [
+    summary: 'Purchase orders, requisitions, quotations, suppliers, agreements, consignment, reports and setup.',
+    menus: PROC_MENUS,
+    pages: procurementPages([
       {
-        id: 'purchase-orders', name: 'Purchase orders', noun: 'purchase order', group: 'Transactions', count: 160, titleKey: 'vendor',
+        id: 'purchase-orders', name: 'Purchase orders', noun: 'purchase order', group: 'Purchase orders', icon: 'cart', count: 160, titleKey: 'vendor',
         columns: [
-          id('PO-', 'Purchase order'), txt('vendor', 'Vendor', 'vendors', { width: 220, required: true }), dt('date', 'Order date', -90, 0, { required: true }),
+          id('PO-', 'Purchase order'), txt('vendor', 'Supplier', 'vendors', { width: 220, required: true }), dt('date', 'Order date', -90, 0, { required: true }),
           derived(dt('delivery', 'Delivery date', 0, 0)), money('amount', 'Amount', 900, 280000, { required: true }), txt('buyer', 'Buyer', 'people', { width: 160 }),
-          status(['Draft', 'Confirmed', 'Partially received', 'Received', 'Invoiced'], [1, 3, 2, 3, 4]),
+          status(PO_STATUSES, [1, 1, 1, 3, 2, 3, 4, 0.5]),
         ],
-        derive: due('date', 'delivery', (r) => 7 + (String(r['id']).charCodeAt(5) % 30)),
+        newestFirst: true,
+        derive: (r, _rng, i) => { r['delivery'] = addDays(String(r['date']), 7 + (String(r['id']).charCodeAt(5) % 30)); if (ME(i)) r['buyer'] = ME(i); },
       },
       {
-        id: 'requisitions', name: 'Purchase requisitions', noun: 'requisition', group: 'Transactions', count: 88, titleKey: 'description',
+        id: 'requisitions', name: 'Purchase requisitions', noun: 'requisition', group: 'Purchase requisitions', icon: 'file', count: 88, titleKey: 'description',
         columns: [
           id('PRQ-', 'Requisition'), list('description', 'Description', ['Spare parts for line 2', 'Office furniture', 'Laptops for new hires', 'Safety equipment', 'Packaging materials', 'Lab consumables', 'Forklift tyres'], { width: 210, required: true }),
           txt('requester', 'Requester', 'people', { width: 160 }), txt('department', 'Department', 'departments', { width: 140 }), dt('required', 'Required by', -5, 45),
-          money('amount', 'Estimated amount', 300, 95000), status(['Draft', 'In review', 'Approved', 'Rejected', 'Ordered'], [1, 3, 2, 0.5, 4]),
+          money('amount', 'Estimated amount', 300, 95000), txt('approver', 'Approver', 'people', { width: 160 }), status(PR_STATUSES, [1, 3, 2, 0.5, 4]),
+        ],
+        newestFirst: true,
+        derive: (r, _rng, i) => { if (ME(i)) r['requester'] = ME(i); if (ME(i + 3)) r['approver'] = ME(i + 3); },
+      },
+      {
+        id: 'rfqs', name: 'Quotations', noun: 'quotation', group: 'Quotations', icon: 'send', count: 34, titleKey: 'title',
+        columns: [
+          id('RFQ-', 'Quotation'), list('title', 'Title', ['Annual steel supply', 'Freight services 2027', 'Packaging tender', 'Facility cleaning', 'IT hardware refresh', 'PPE framework'], { width: 210 }),
+          txt('category', 'Category', 'categories', { width: 160 }), num('invited', 'Suppliers invited', 2, 12), dt('close', 'Closes', -10, 30),
+          status(RFQ_STATUSES, [1, 3, 3, 3, 1]),
         ],
       },
       {
-        id: 'rfqs', name: 'Requests for quotation', noun: 'RFQ', group: 'Transactions', count: 34, titleKey: 'title',
+        id: 'agreements', name: 'Purchase agreements', noun: 'agreement', group: 'Purchase agreements', icon: 'briefcase', count: 26, titleKey: 'vendor',
         columns: [
-          id('RFQ-', 'RFQ'), list('title', 'Title', ['Annual steel supply', 'Freight services 2027', 'Packaging tender', 'Facility cleaning', 'IT hardware refresh', 'PPE framework'], { width: 210 }),
-          txt('category', 'Category', 'categories', { width: 160 }), num('invited', 'Vendors invited', 2, 12), dt('close', 'Closes', -10, 30),
-          status(['Draft', 'Sent', 'Bids received', 'Awarded'], [1, 3, 3, 3]),
-        ],
-      },
-      {
-        id: 'agreements', name: 'Purchase agreements', noun: 'agreement', group: 'Masters', count: 26, titleKey: 'vendor',
-        columns: [
-          id('AGR-', 'Agreement'), txt('vendor', 'Vendor', 'vendors', { width: 220 }), dt('from', 'Valid from', -400, -30), dt('to', 'Valid to', -20, 400),
+          id('AGR-', 'Agreement'), txt('vendor', 'Supplier', 'vendors', { width: 220 }), dt('from', 'Valid from', -400, -30), dt('to', 'Valid to', -20, 400),
           money('committed', 'Committed amount', 50000, 2400000), pct('utilized', 'Utilized', 5, 99), status(['Active', 'Expiring', 'Expired']),
         ],
         derive: (r) => { const d = -daysBetween(String(r['to']), TODAY); r['status'] = d < 0 ? 'Expired' : d < 45 ? 'Expiring' : 'Active'; },
       },
-    ],
+    ]),
     workspace: {
       name: 'Purchasing',
       kpis: [
         { label: 'Open purchase orders', page: 'purchase-orders', agg: 'sum', field: 'amount', where: { field: 'status', in: ['Confirmed', 'Partially received'] }, fmt: 'money' },
         { label: 'Requisitions to review', page: 'requisitions', agg: 'count', where: { field: 'status', in: ['In review'] }, fmt: 'number', goodWhen: 'down' },
-        { label: 'RFQs with bids', page: 'rfqs', agg: 'count', where: { field: 'status', in: ['Bids received'] }, fmt: 'number' },
+        { label: 'Quotations with bids', page: 'rfqs', agg: 'count', where: { field: 'status', in: ['Bids received'] }, fmt: 'number' },
         { label: 'Agreements expiring', page: 'agreements', agg: 'count', where: { field: 'status', in: ['Expiring'] }, fmt: 'number', goodWhen: 'down' },
       ],
       trend: { page: 'purchase-orders', date: 'date', value: 'amount', label: 'Purchase order value' },

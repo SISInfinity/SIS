@@ -74,7 +74,12 @@ for (const m of MODULES) {
     emit(`CREATE OR REPLACE VIEW pages.${ident(name)} AS`);
     emit('SELECT');
     emit(cols.join(',\n'));
-    emit(`FROM record r WHERE r.module_id = ${lit(m.id)} AND r.page_id = ${lit(p.id)};`);
+    // A view page (e.g. Draft purchase orders) reads the records of the page it views, filtered by status.
+    // "My ..." pages filter by the signed-in user in the app; in SQL they show every row of the source page.
+    const src = p.view?.page ?? p.id;
+    const statusFilter = p.view?.status?.length ? ` AND r.status IN (${p.view.status.map(lit).join(', ')})` : '';
+    if (p.view) emit(`-- Filtered view of ${src}${p.view.status?.length ? ' (status ' + p.view.status.join(', ') + ')' : ''}${p.view.mine ? `; "mine" (${p.view.mine}) is applied in the app` : ''}`);
+    emit(`FROM record r WHERE r.module_id = ${lit(m.id)} AND r.page_id = ${lit(src)}${statusFilter};`);
     emit(`COMMENT ON VIEW pages.${ident(name)} IS ${lit(`${m.name} > ${p.group} > ${p.name}`)};`);
     emit('');
     index.push(`--   pages.${name}`.padEnd(70) + `${m.name} > ${p.name}`);

@@ -96,7 +96,7 @@ const PANE_TABS: PaneTab[] = [
     { name: 'Orders', actions: [
       { label: 'Purchase orders', icon: 'cart', go: 'procurement/purchase-orders|vendor' },
       { label: 'Requisitions', icon: 'file', go: 'procurement/requisitions' },
-      { label: 'Requests for quotation', icon: 'send', go: 'procurement/rfqs' },
+      { label: 'Quotations', icon: 'send', go: 'procurement/rfqs' },
       { label: 'Purchase agreements', icon: 'briefcase', go: 'procurement/agreements|vendor' },
     ] },
     { name: 'Vendor', actions: [

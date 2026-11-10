@@ -3,6 +3,7 @@ import { ApiService } from './api.service';
 import { ColumnDef, KpiDef, PageDef, Row } from './models';
 import { MODULES, MODULE_MAP, TODAY } from './registry';
 import { blankRow, generateRows } from './sample-data';
+import { SessionService } from './session.service';
 
 export interface SearchHit { moduleId: string; pageId: string; id: string; code: string; title: string; pageName: string; moduleName: string; }
 
@@ -20,6 +21,17 @@ export class DataService {
   readonly version = signal(0);
   latency = { min: 260, max: 620 };
   private api = inject(ApiService);
+  private session = inject(SessionService);
+
+  /* A view page (e.g. Draft purchase orders) reads, saves and deletes the records of the page it views. */
+  private base(m: string, p: string): string { return this.page(m, p)?.view?.page ?? p; }
+  private viewFilter(m: string, p: string): ((r: Row) => boolean) | null {
+    const v = this.page(m, p)?.view;
+    if (!v) return null;
+    const statuses = v.status ? new Set(v.status) : null;
+    const me = this.session.user().name;
+    return (r) => (!statuses || statuses.has(String(r['status']))) && (!v.mine || String(r[v.mine]) === me);
+  }
   /** The API client when the app is connected to a server; null in demo mode. */
   get remote(): ApiService | null { return this.api.enabled ? this.api : null; }
   private inflight = new Map<string, Promise<Row[]>>();
@@ -36,6 +48,8 @@ export class DataService {
 
   /** Synchronous access — for aggregates already known to be in memory. */
   rows(m: string, p: string): Row[] {
+    const f = this.viewFilter(m, p);
+    if (f) return this.rows(m, this.base(m, p)).filter(f);
     const k = this.key(m, p);
     if (this.api.enabled) {
       this.version(); // re-read when the cache fills
@@ -54,6 +68,8 @@ export class DataService {
 
   /** Asynchronous read with realistic latency. */
   load(m: string, p: string): Promise<Row[]> {
+    const f = this.viewFilter(m, p);
+    if (f) return this.load(m, this.base(m, p)).then((rows) => rows.filter(f));
     if (this.api.enabled) {
       const k = this.key(m, p);
       const running = this.inflight.get(k);
@@ -70,6 +86,7 @@ export class DataService {
   }
 
   loadRecord(m: string, p: string, id: string): Promise<Row | undefined> {
+    p = this.base(m, p);
     if (this.api.enabled) {
       return this.api.get<Row>(`${this.path(m, p)}/records/${encodeURIComponent(id)}`).catch((e) => { if (e.status === 404) return undefined; throw e; });
     }
@@ -78,12 +95,14 @@ export class DataService {
 
   /** A new record's defaults and the number it is likely to get. */
   loadBlank(m: string, p: string): Promise<Row> {
+    p = this.base(m, p);
     if (this.api.enabled) return this.api.get<Row>(`${this.path(m, p)}/blank`);
     return Promise.resolve(this.blank(m, p));
   }
 
   /** Creates or updates. With the API, a record loaded from the server carries `_version` and is updated; anything else is created. */
   save(m: string, p: string, row: Row): Promise<Row> {
+    p = this.base(m, p);
     if (this.api.enabled) {
       const exists = row['_version'] !== undefined;
       const req = exists
@@ -103,6 +122,7 @@ export class DataService {
 
   /** Puts deleted records back under their own numbers (Undo). */
   restore(m: string, p: string, rows: Row[]): Promise<Row[]> {
+    p = this.base(m, p);
     if (this.api.enabled) {
       return this.api.post<{ rows: Row[] }>(`${this.path(m, p)}/records/restore`, { rows }).then((r) => { r.rows.forEach((x) => this.upsert(m, p, x)); return r.rows; });
     }
@@ -110,6 +130,7 @@ export class DataService {
   }
 
   remove(m: string, p: string, ids: string[]): Promise<number> {
+    p = this.base(m, p);
     if (this.api.enabled) {
       return this.api.post<{ deleted: number; ids: string[] }>(`${this.path(m, p)}/records/delete`, { ids }).then((r) => {
         const k = this.key(m, p); const gone = new Set(r.ids);
@@ -130,7 +151,7 @@ export class DataService {
   }
 
   /** Blank record with the next number in sequence and sensible defaults. */
-  blank(m: string, p: string): Row { return blankRow(this.page(m, p)!, this.rows(m, p)); }
+  blank(m: string, p: string): Row { p = this.base(m, p); return blankRow(this.page(m, p)!, this.rows(m, p)); }
 
   /* --------------------------- aggregates --------------------------- */
 
@@ -235,6 +256,7 @@ export class DataService {
 
   /** Puts a saved record into the page's cache. */
   upsert(m: string, p: string, row: Row) {
+    p = this.base(m, p);
     const cur = this.store.get(this.key(m, p));
     if (cur) {
       const i = cur.findIndex((x) => x._id === row._id);
@@ -244,7 +266,7 @@ export class DataService {
   }
 
   /** Drops a page's cache so the next read fetches it again. */
-  invalidate(m: string, p: string) { this.store.delete(this.key(m, p)); this.version.update((v) => v + 1); }
+  invalidate(m: string, p: string) { p = this.base(m, p); this.store.delete(this.key(m, p)); this.version.update((v) => v + 1); }
 
   private delay(scale = 1) {
     const ms = (this.latency.min + Math.random() * (this.latency.max - this.latency.min)) * scale;
