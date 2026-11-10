@@ -10,7 +10,7 @@
   --glass-2: rgba(255, 255, 255, .7);           /* bars, sidebars */
   --glass-3: rgba(255, 255, 255, .86);          /* modals, menus */
   --glass-table: rgba(255, 255, 255, .9);       /* data tables */
-  --glass-table-head: rgba(246, 248, 252, .96);
+  --glass-table-head: rgb(246, 248, 252);
   --glass-edge: rgba(255, 255, 255, .65);
   --glass-line: rgba(16, 32, 64, .08);
   --glass-hl: inset 0 1px 0 rgba(255, 255, 255, .85);
@@ -26,7 +26,7 @@
   --glass-2: rgba(12, 23, 48, .62);
   --glass-3: rgba(14, 26, 54, .86);
   --glass-table: rgba(12, 22, 46, .84);
-  --glass-table-head: rgba(18, 31, 62, .95);
+  --glass-table-head: rgb(18, 31, 62);
   --glass-edge: rgba(150, 180, 240, .14);
   --glass-line: rgba(150, 180, 240, .12);
   --glass-hl: inset 0 1px 0 rgba(255, 255, 255, .08);

@@ -175,6 +175,8 @@ The summary card shows the product's key values next to its name: base unit, sal
 
 **Header user and company:** the top bar shows a user icon with the current company code (for example `AE01`). Click it for the account menu, which lists every company; picking one switches the working company (remembered per user) and the Released Products list follows it.
 
+**Released Products list fits the window.** The product table fills the page down to the bottom (8px gap) at any window size; the records scroll inside it while the filter bar, column titles and pager stay visible. Closing the options under the tabs gives the table more rows.
+
 **Frozen header (every master and transaction page).** The command bar and tabs always stay on top while you scroll; there is no Pin menu. Lists keep the filter bar and column titles in view (the table scrolls inside the window); a record's summary card scrolls with the page.
 
 **Expand all / Collapse all** is a single icon button (no text) at the left of the tab row on every record page, before the first tab.

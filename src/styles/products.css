@@ -297,3 +297,11 @@ button.co-chip.on:disabled { opacity: 1; cursor: default; }
 .ap-ribbon-pin.on { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .ap-ribbon-pin inf-icon { transition: transform var(--t-fast); }
 .ap-ribbon-pin.on inf-icon { transform: rotate(-30deg); }
+
+/* ---- Released Products list fits the window: the table fills down to the bottom (8px gap) and
+        the records scroll inside it, with the column titles and the pager always visible ---- */
+.page.page-released.rp-fit { height: 100%; min-height: 0; box-sizing: border-box; padding-bottom: 8px; }
+.page-released.rp-fit > .rp-grid-card { flex: 1 1 0; min-height: 300px; display: flex; flex-direction: column; overflow: hidden; }
+.page-released.rp-fit > .rp-grid-card > .grid-host { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.page-released.rp-fit > .rp-grid-card .grid-scroll { flex: 1 1 0; max-height: none; min-height: 120px; }
+.page-released.rp-fit > .rp-grid-card .grid-footer { flex: none; }
