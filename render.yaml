@@ -7,8 +7,7 @@ services:
     # Same AWS region as the Neon database (us-east-2, Ohio) for the shortest round trips.
     region: ohio
     # No rootDir: the API also compiles the shared page definitions in src/app/core.
-    # devDependencies (esbuild) are needed to build, even with NODE_ENV=production.
-    buildCommand: cd server && npm ci --include=dev && npm run build
+    buildCommand: cd server && npm ci && npm run build
     startCommand: cd server && npm start
     # Redeploy only when the API or the shared definitions change.
     buildFilter:
