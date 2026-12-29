@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
+    "start": "node scripts/run.mjs start",
+    "build": "node scripts/run.mjs build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "start:demo": "ng serve --configuration demo",
