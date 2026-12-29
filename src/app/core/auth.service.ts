@@ -148,6 +148,9 @@ export class AuthService {
     this.api.get<{ user: AppUser }>('/auth/me').then((r) => this.session.current.set(r.user)).catch(() => undefined);
   }
 
+  /** True when sign-in goes through the API (passwords can be changed). */
+  get usesApi() { return this.api.enabled; }
+
   /** Changes the signed-in user's password (API mode). Other sessions end. */
   changePassword(currentPassword: string, newPassword: string) {
     return this.api.post('/auth/password', { currentPassword, newPassword });

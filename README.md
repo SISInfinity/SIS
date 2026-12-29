@@ -2,6 +2,8 @@
 
 Enterprise resource planning application: an Angular 21 front end (standalone components, signals, zoneless change detection, TypeScript, HTML and CSS, no UI library) and a Node.js API on PostgreSQL in [`server/`](server/README.md), with Infinity AI answered through the OpenAI API.
 
+**Deploying:** see [DEPLOY.md](DEPLOY.md) for Cloudflare Pages (web app), Render (API) and Neon (database).
+
 ## Run
 
 The app and the API run separately. Node 20.19+ or 22.12+ and PostgreSQL 14+ are required.

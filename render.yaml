@@ -1,0 +1,41 @@
+# Render Blueprint for the SIS Infinity API (Dashboard > New > Blueprint, pick this repository).
+services:
+  - type: web
+    name: sis-infinity-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    # No rootDir: the API also compiles the shared page definitions in src/app/core.
+    # devDependencies (esbuild) are needed to build, even with NODE_ENV=production.
+    buildCommand: cd server && npm ci --include=dev && npm run build
+    startCommand: cd server && npm start
+    # Redeploy only when the API or the shared definitions change.
+    buildFilter:
+      paths:
+        - server/**
+        - src/app/core/**
+        - render.yaml
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # Neon connection string (pooled), e.g. postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      # The Cloudflare Pages address(es), comma separated. Only needed if the browser calls the API directly.
+      - key: CORS_ORIGIN
+        value: https://sis-infinity.pages.dev
+      - key: SESSION_HOURS
+        value: "12"
+      - key: REMEMBER_DAYS
+        value: "30"
+      # Optional: Infinity AI
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini

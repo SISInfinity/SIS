@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { COMPANIES } from '../core/product-masters';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
@@ -35,6 +35,40 @@ export class CommandBarComponent {
     this.notes.markRead(id);
     this.ui.notificationsOpen.set(false);
     this.router.navigate(route, { queryParams: query });
+  }
+
+  /* ---------------- change password ---------------- */
+  protected canChangePassword = this.auth.usesApi;
+  protected pwOpen = signal(false);
+  protected pwCurrent = signal('');
+  protected pwNew = signal('');
+  protected pwRepeat = signal('');
+  protected pwError = signal('');
+  protected pwBusy = signal(false);
+  private pwDlg = viewChild<ElementRef<HTMLDialogElement>>('pwDlg');
+  openPassword() {
+    this.ui.profileOpen.set(false);
+    this.pwCurrent.set(''); this.pwNew.set(''); this.pwRepeat.set(''); this.pwError.set('');
+    this.pwOpen.set(true);
+    const d = this.pwDlg()?.nativeElement;
+    if (d && !d.open) d.showModal();
+    setTimeout(() => (d?.querySelector('input') as HTMLInputElement | null)?.focus());
+  }
+  closePassword() { if (this.pwBusy()) return; this.pwDlg()?.nativeElement.close(); this.pwOpen.set(false); }
+  async savePassword() {
+    const cur = this.pwCurrent(), next = this.pwNew();
+    if (!cur || !next) { this.pwError.set('Fill in all three fields.'); return; }
+    if (next.length < 8) { this.pwError.set('Use at least 8 characters for the new password.'); return; }
+    if (next !== this.pwRepeat()) { this.pwError.set("The new passwords don't match."); return; }
+    this.pwBusy.set(true); this.pwError.set('');
+    try {
+      await this.auth.changePassword(cur, next);
+      this.pwBusy.set(false); this.pwDlg()?.nativeElement.close(); this.pwOpen.set(false);
+      this.toast.show('Password changed.');
+    } catch (e) {
+      this.pwBusy.set(false);
+      this.pwError.set(e instanceof Error ? e.message : "Couldn't change the password.");
+    }
   }
 
   signOut() {

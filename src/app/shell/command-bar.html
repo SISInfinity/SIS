@@ -101,9 +101,33 @@
         <button type="button" role="menuitem" class="menu-item" (click)="ui.toggleTheme(); ui.profileOpen.set(false)"><inf-icon [name]="ui.theme() === 'dark' ? 'sun' : 'moon'" [size]="16" /> {{ ui.theme() === 'dark' ? 'Light' : 'Dark' }} theme</button>
         <button type="button" role="menuitem" class="menu-item" (click)="ui.paletteOpen.set(true); ui.profileOpen.set(false)"><inf-icon name="keyboard" [size]="16" /> Keyboard shortcuts</button>
         <div class="menu-sep"></div>
+        @if (canChangePassword) {
+          <button type="button" role="menuitem" class="menu-item" (click)="openPassword()"><inf-icon name="lock" [size]="16" /> Change password</button>
+        }
         <button type="button" role="menuitem" class="menu-item" (click)="signOut()"><inf-icon name="logout" [size]="16" /> Sign out</button>
       </div>
       <div class="menu-scrim" (click)="ui.profileOpen.set(false)"></div>
     }
   </div>
 </div>
+
+<!-- Change password (API sign-in). A native modal dialog, so the glass top bar can't clip it. -->
+<dialog #pwDlg class="pw-modal" aria-labelledby="pw-title" (close)="pwOpen.set(false)" (cancel)="$event.preventDefault(); closePassword()">
+  @if (pwOpen()) {
+  <form class="pw-dialog" (submit)="$event.preventDefault(); savePassword()">
+    <h2 id="pw-title">Change password</h2>
+    <p class="muted">For {{ session.user().name }}. Other signed-in sessions of this account end.</p>
+    <label class="pw-field"><span>Current password</span>
+      <input #cur type="password" autocomplete="current-password" required [value]="pwCurrent()" (input)="pwCurrent.set(cur.value)" /></label>
+    <label class="pw-field"><span>New password</span>
+      <input #nw type="password" autocomplete="new-password" required minlength="8" [value]="pwNew()" (input)="pwNew.set(nw.value)" /></label>
+    <label class="pw-field"><span>Repeat new password</span>
+      <input #rep type="password" autocomplete="new-password" required [value]="pwRepeat()" (input)="pwRepeat.set(rep.value)" /></label>
+    @if (pwError()) { <p class="pw-error" role="alert">{{ pwError() }}</p> }
+    <div class="rp-dialog-actions">
+      <button type="button" class="btn btn-secondary" (click)="closePassword()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="pwBusy()">{{ pwBusy() ? 'Saving…' : 'Change password' }}</button>
+    </div>
+  </form>
+  }
+</dialog>

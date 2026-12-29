@@ -442,3 +442,14 @@ input[type='checkbox'] { accent-color: var(--accent); width: 14px; height: 14px;
 .co-opt inf-icon { color: var(--accent); }
 @media (max-width: 640px) { .user-chip { margin-left: 2px; padding-right: 6px; gap: 4px; } .uc-caret { display: none; } }
 .menu-label { display: flex; align-items: center; gap: 6px; padding: 8px 10px 2px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-3); }
+
+/* Change password dialog */
+.pw-dialog h2 { margin: 0; font-size: 17px; }
+.pw-dialog p { margin: 0; }
+.pw-field { display: flex; flex-direction: column; gap: 5px; font-size: var(--fs-sm); font-weight: 500; color: var(--text-2); }
+.pw-field input { height: 36px; padding: 0 10px; border: 1px solid var(--border-strong, var(--border)); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; }
+.pw-field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pw-error { color: var(--danger, #c0362c); font-size: var(--fs-sm); }
+.pw-modal { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--glass-edge, var(--border)); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-3); }
+.pw-modal::backdrop { background: rgba(5, 12, 30, .45); }
+.pw-modal .pw-dialog { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
