@@ -14,12 +14,14 @@ Do the steps in this order: Neon, then Render, then Cloudflare.
 
 ## 1. Neon (database)
 
-1. Create a project (PostgreSQL 16) and pick a region close to the Render region (for example AWS Frankfurt `eu-central-1` with Render Frankfurt).
+1. Create a project (PostgreSQL 16) and pick a region close to the Render region. This project's database is in AWS `us-east-2` (Ohio), so `render.yaml` puts the API in Render's Ohio region.
 2. Copy **two** connection strings from *Connect*:
    - **Direct** (host without `-pooler`): used once, to create the tables.
    - **Pooled** (host with `-pooler`): used by the API.
 
    Both end in `?sslmode=require&channel_binding=require`. Keep that ending.
+
+   **Never put a connection string in the repository** (code, `render.yaml` or `.env.example`): it contains the database password. It goes only in Render's environment settings, or in `server/.env` on your own computer (that file is ignored by git).
 3. From your computer (Node 22), create the tables, sample data and views with the **direct** string:
 
    ```bash

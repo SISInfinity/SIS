@@ -4,7 +4,8 @@ services:
     name: sis-infinity-api
     runtime: node
     plan: free
-    region: frankfurt
+    # Same AWS region as the Neon database (us-east-2, Ohio) for the shortest round trips.
+    region: ohio
     # No rootDir: the API also compiles the shared page definitions in src/app/core.
     # devDependencies (esbuild) are needed to build, even with NODE_ENV=production.
     buildCommand: cd server && npm ci --include=dev && npm run build
@@ -22,7 +23,7 @@ services:
         value: production
       - key: NODE_VERSION
         value: "22"
-      # Neon connection string (pooled), e.g. postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      # Neon connection string (pooled), Set it in the Render dashboard (never in this file): the Neon pooled string, host with -pooler, e.g. postgresql://USER:PASSWORD@ep-xxx-pooler.c-10.us-east-2.aws.neon.tech/infinity?sslmode=require&channel_binding=require
       - key: DATABASE_URL
         sync: false
       - key: JWT_SECRET
